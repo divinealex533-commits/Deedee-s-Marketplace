@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, BadgeCheck, ShieldCheck, Zap } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, Lock, ShieldCheck, Zap } from 'lucide-react';
+import { SupportBox } from '@/components/SupportBox';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { naira } from '@/lib/format';
@@ -64,9 +65,14 @@ export default async function ListingPage({
 
   return (
     <>
-      <Link href="/dashboard/marketplace" className="inline-flex items-center gap-1.5 text-sm font-medium text-accent-text hover:text-white">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to marketplace
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link href="/dashboard/marketplace" className="btn btn-ghost btn-sm">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to marketplace
+        </Link>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/15 px-3 py-1.5 text-[13px] font-semibold text-accent-text">
+          <Lock className="h-3.5 w-3.5" aria-hidden="true" /> Secure checkout
+        </span>
+      </div>
 
       {error && ERRORS[error] && <p role="alert" className="alert-error">{ERRORS[error]}</p>}
 
@@ -108,7 +114,7 @@ export default async function ListingPage({
 
         {/* Pick & buy */}
         <section aria-labelledby="buy" className="card min-w-0 flex-[1_1_380px] p-6">
-          <h2 id="buy" className="text-lg font-semibold text-white">Choose what you want</h2>
+          <h2 id="buy" className="font-display text-2xl font-bold text-white">Checkout</h2>
           <p className="mt-1 text-sm text-muted">
             {listing.supplier
               ? 'Choose how many you want. Paid from your wallet and delivered automatically.'
@@ -131,6 +137,8 @@ export default async function ListingPage({
           )}
         </section>
       </div>
+
+      <SupportBox title="Need help with this order?" message={`Hi, I need help buying ${listing.title}`} />
 
       <section id="reviews" aria-labelledby="reviews-title" className="card scroll-mt-24 p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">

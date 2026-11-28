@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { CheckoutStatus } from '@prisma/client';
-import { ArrowRight, PackageOpen } from 'lucide-react';
+import { ArrowRight, ClipboardCheck, PackageOpen } from 'lucide-react';
+import { SupportBox } from '@/components/SupportBox';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { expireCheckouts } from '@/lib/checkout';
@@ -19,12 +20,21 @@ const CHECKOUT_BADGE: Record<CheckoutStatus, [string, string]> = {
   CANCELLED: ['bg-line text-soft', 'Cancelled'],
 };
 
-export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ processing?: string }> }) {
+const TABS = [
+  ['all', 'All'],
+  ['processing', 'Processing'],
+  ['delivered', 'Delivered'],
+  ['refunded', 'Refunded'],
+] as const;
+type Tab = (typeof TABS)[number][0];
+
+export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ processing?: string; show?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
   await expireCheckouts().catch(() => 0);
 
-  const [processing, checkouts, orders, myReviews] = await Promise.all([
+  const tab: Tab = (TABS.find(([k]) => k === sp.show)?.[0] ?? 'all') as Tab;
+  const [processing, checkouts, orders, myReviews, refundedSupplier] = await Promise.all([
     prisma.supplierOrder.findMany({
       where: { userId: user.id, status: { in: ['PENDING', 'AWAITING_LOGINS'] } },
       orderBy: { createdAt: 'desc' },
@@ -43,24 +53,55 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       include: { listing: { select: { id: true, title: true, platform: true } } },
     }),
     prisma.review.findMany({ where: { userId: user.id }, select: { listingId: true, rating: true, comment: true } }),
+    prisma.supplierOrder.findMany({
+      where: { userId: user.id, status: 'REFUNDED' },
+      orderBy: { createdAt: 'desc' },
+      take: 30,
+      include: { listing: { select: { title: true, platform: true } } },
+    }),
   ]);
   const reviewFor = new Map(myReviews.map((r) => [r.listingId, { rating: r.rating, comment: r.comment }]));
   const active = checkouts.filter((c) => c.status === 'AWAITING_PAYMENT' || c.status === 'UNDER_REVIEW');
   const ended = checkouts.filter((c) => !active.includes(c));
+  const delivered = orders.filter((o) => o.status !== 'REFUNDED');
+  const refunded = orders.filter((o) => o.status === 'REFUNDED');
+  const counts: Record<Tab, number> = {
+    all: processing.length + active.length + orders.length + refundedSupplier.length,
+    processing: processing.length + active.length,
+    delivered: delivered.length,
+    refunded: refunded.length + refundedSupplier.length,
+  };
+  const show = (t: Tab) => tab === 'all' || tab === t;
+  const shownOrders = tab === 'delivered' ? delivered : tab === 'refunded' ? refunded : orders;
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl font-bold text-white">My orders</h1>
-          <p className="mt-1 text-muted">Checkouts in progress, and every login you’ve bought.</p>
+      <section className="theme-fixed relative flex flex-wrap items-center gap-4 overflow-hidden rounded-3xl bg-gradient-to-br from-[#1B1747] to-[#14112E] p-6 text-white">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-accent/40 blur-3xl" />
+        <span className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-accent"><ClipboardCheck className="h-7 w-7" aria-hidden="true" /></span>
+        <div className="relative min-w-0 flex-1">
+          <h1 className="font-display text-3xl font-bold">My orders</h1>
+          <p className="mt-0.5 text-white/75">Your logins are here. Tap Show login to copy them.</p>
         </div>
-        <Link href="/dashboard/marketplace" className="btn btn-primary">Buy more <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
-      </div>
+        <Link href="/dashboard/marketplace" className="btn relative bg-white text-[#2E1FA0] hover:bg-white/90">Buy more <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+      </section>
+
+      <nav aria-label="Filter orders" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+        {TABS.map(([k, label]) => (
+          <Link
+            key={k}
+            href={k === 'all' ? '/dashboard/orders' : `/dashboard/orders?show=${k}`}
+            aria-current={tab === k ? 'page' : undefined}
+            className={`shrink-0 rounded-full border px-4 py-2.5 text-sm font-semibold transition ${tab === k ? 'border-accent bg-accent text-white' : 'border-line2 bg-panel text-soft hover:border-accent hover:text-white'}`}
+          >
+            {label} ({counts[k]})
+          </Link>
+        ))}
+      </nav>
 
       {sp.processing && <p role="status" className="alert-ok">Payment received from your wallet. Your order is being processed and the logins will appear here shortly.</p>}
 
-      {processing.length > 0 && (
+      {show('processing') && processing.length > 0 && (
         <section aria-labelledby="processing" className="space-y-3">
           <h2 id="processing" className="text-lg font-semibold text-white">Processing</h2>
           {processing.map((o) => (
@@ -77,7 +118,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         </section>
       )}
 
-      {active.length > 0 && (
+      {show('processing') && active.length > 0 && (
         <section aria-labelledby="pending" className="space-y-3">
           <h2 id="pending" className="text-lg font-semibold text-white">In progress</h2>
           {active.map((c) => {
@@ -99,11 +140,12 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         </section>
       )}
 
+      {tab !== 'processing' && (
       <section aria-labelledby="delivered" className="card p-6">
-        <h2 id="delivered" className="mb-4 text-lg font-semibold text-white">Delivered logins</h2>
-        {orders.length ? (
+        <h2 id="delivered" className="mb-4 text-lg font-semibold text-white">{tab === 'refunded' ? 'Refunded orders' : 'Delivered logins'}</h2>
+        {shownOrders.length ? (
           <div className="space-y-3">
-            {orders.map((o) => (
+            {shownOrders.map((o) => (
               <OrderCard
                 key={o.id}
                 id={o.id}
@@ -120,12 +162,35 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         ) : (
           <div className="py-10 text-center">
             <PackageOpen className="mx-auto h-10 w-10 text-placeholder" aria-hidden="true" />
-            <p className="mt-3 text-muted">Nothing delivered yet. Your logins appear here once payment is confirmed.</p>
+            <p className="mt-3 text-muted">{tab === 'refunded' ? 'No refunded logins.' : 'Nothing delivered yet. Your logins appear here once payment is confirmed.'}</p>
           </div>
         )}
       </section>
+      )}
 
-      {ended.length > 0 && (
+      {tab === 'processing' && counts.processing === 0 && (
+        <p className="card p-8 text-center text-muted">Nothing processing right now.</p>
+      )}
+
+      {show('refunded') && refundedSupplier.length > 0 && (
+        <section aria-labelledby="refunded-sup" className="card p-6">
+          <h2 id="refunded-sup" className="mb-3 text-lg font-semibold text-white">Refunded to your wallet</h2>
+          <ul>
+            {refundedSupplier.map((o) => (
+              <li key={o.id} className="flex flex-wrap items-center gap-4 border-t border-line py-3 first:border-t-0">
+                <PlatformTile platform={o.listing.platform} size={40} />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-white">{o.quantity} × {o.listing.title}</div>
+                  <div className="text-[13px] text-muted">{naira(o.unitPrice * o.quantity)} returned to your wallet · {formatDate(o.createdAt)}</div>
+                </div>
+                <span className="badge bg-line text-soft">Refunded</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {tab === 'all' && ended.length > 0 && (
         <section aria-labelledby="past" className="card p-6">
           <h2 id="past" className="mb-3 text-lg font-semibold text-white">Past checkouts</h2>
           <ul>
@@ -144,6 +209,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           </ul>
         </section>
       )}
+      <SupportBox message="Hi, I need help with an order" />
     </>
   );
 }

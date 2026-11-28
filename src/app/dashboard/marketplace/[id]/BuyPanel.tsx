@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { Eye, Minus, Plus } from 'lucide-react';
+import { AlertCircle, Eye, Lock, Minus, Plus, Wallet } from 'lucide-react';
+import { TrustBadges } from '@/components/SupportBox';
 import { beginCheckout } from '@/app/actions/checkout';
 import CopyButton from '@/components/CopyButton';
 import SubmitButton from '@/components/SubmitButton';
@@ -139,37 +140,61 @@ export default function BuyPanel({
         )}
       </div>
 
-      {/* Total + buy */}
+      {/* Order summary */}
       <div className="rounded-2xl border border-line2 bg-panel2 p-4">
-        <div className="flex items-baseline justify-between">
-          <span className="text-muted">Total</span>
-          <span className="font-display text-3xl font-bold text-white">{naira(total)}</span>
+        <dl className="space-y-2 text-[15px]">
+          <div className="flex justify-between"><dt className="text-muted">Price</dt><dd className="text-white">{count} × {naira(price)}</dd></div>
+          <div className="flex justify-between"><dt className="text-muted">Fee</dt><dd className="text-white">₦0</dd></div>
+        </dl>
+        <div className="mt-3 flex items-baseline justify-between border-t border-line pt-3">
+          <span className="font-semibold text-white">Total</span>
+          <span className="font-display text-3xl font-bold text-accent-text">{naira(total)}</span>
         </div>
-        <div className="mt-1 flex justify-between text-[13px] text-muted">
-          <span>{count} × {naira(price)}</span>
-          <span>Wallet: {naira(balance)}</span>
+      </div>
+
+      {/* Pay with */}
+      <div>
+        <div className="mb-2 text-sm font-semibold text-white">Pay with</div>
+        <div className={`flex items-center gap-3 rounded-2xl border-2 p-4 ${balance >= total ? 'border-accent bg-accent/10' : 'border-line2 bg-panel2'}`}>
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent/15"><Wallet className="h-5 w-5 text-accent-text" aria-hidden="true" /></span>
+          <div className="min-w-0 flex-1">
+            <div className="font-semibold text-white">Wallet balance</div>
+            <div className="text-sm text-muted">{naira(balance)}</div>
+          </div>
+          {balance >= total ? (
+            <span className="badge bg-[#0F3B2C] text-success">Enough balance</span>
+          ) : (
+            <span className="badge bg-[#3D2E0A] text-warn">{naira(total - balance)} short</span>
+          )}
         </div>
+        {balance < total && (
+          <p className="mt-2 flex items-start gap-2 rounded-xl bg-[#3D2E0A]/60 p-3 text-sm text-warn">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Not enough? <Link href="/dashboard/wallet" className="font-semibold underline">Top up by bank transfer</Link>, it takes a minute.{walletOnly ? '' : ' Or pay by transfer on the next step.'}</span>
+          </p>
+        )}
       </div>
 
       {walletOnly ? (
         <>
           {balance < total ? (
-            <Link href="/dashboard/wallet" className="btn btn-primary w-full py-4 text-base">Fund wallet to buy · {naira(total - balance)} more</Link>
+            <Link href="/dashboard/wallet" className="btn btn-primary w-full py-4 text-base">Top up wallet · {naira(total - balance)} more</Link>
           ) : (
-            <SubmitButton className="btn btn-primary w-full py-4 text-base shadow-lg shadow-accent/30" pendingText="Buying… please wait">
-              Buy from wallet · {naira(total)}
+            <SubmitButton className="btn btn-primary w-full py-4 text-base shadow-lg shadow-accent/30" pendingText="Paying… please wait">
+              <Lock className="h-[18px] w-[18px]" aria-hidden="true" /> Pay {naira(total)} from wallet
             </SubmitButton>
           )}
-          <p className="text-center text-[13px] text-muted">Paid from your wallet and delivered to My orders, usually within seconds.</p>
+          <p className="text-center text-[13px] text-muted">Your login shows in My orders right after you pay.</p>
         </>
       ) : (
         <>
           <SubmitButton className="btn btn-primary w-full py-4 text-base shadow-lg shadow-accent/30" pendingText="Reserving your items…">
-            Checkout · {naira(total)}
+            <Lock className="h-[18px] w-[18px]" aria-hidden="true" /> Checkout · {naira(total)}
           </SubmitButton>
-          <p className="text-center text-[13px] text-muted">Pay by bank transfer or from your wallet on the next step. Items are held for you for 60 minutes.</p>
+          <p className="text-center text-[13px] text-muted">Pay from your wallet or by bank transfer on the next step. Items are held for you for 60 minutes.</p>
         </>
       )}
+      <TrustBadges />
     </form>
   );
 }

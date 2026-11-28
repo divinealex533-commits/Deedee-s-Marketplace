@@ -14,6 +14,7 @@ import OrderCard from '../../OrderCard';
 import Countdown from './Countdown';
 import ProofForm from './ProofForm';
 import WalletPay from './WalletPay';
+import { SupportBox, TrustBadges } from '@/components/SupportBox';
 
 export const metadata = { title: 'Checkout' };
 
@@ -219,6 +220,8 @@ export default async function CheckoutPage({ params }: { params: Promise<{ id: s
           <ProofForm checkoutId={c.id} banks={banks.map((b) => ({ id: b.id, label: `${b.bankName} · ${b.accountNumber}` }))} defaultName={user.name} />
         </section>
       )}
+      {(c.status === 'AWAITING_PAYMENT' || c.status === 'UNDER_REVIEW') && <TrustBadges />}
+      <SupportBox title="Need help with this order?" message={`Hi, about checkout ${c.reference}`} />
     </>
   );
 }

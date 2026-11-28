@@ -10,11 +10,14 @@ export const site = {
   whatsapp: '2349035206681',
   whatsappDisplay: '09035206681',
   telegram: 'deedeesmarketsupport',
+  telegramChannel: 'deedeesmarketplace',
+  email: 'deedeesmarketagent@gmail.com',
   phone: '+2347046019436',
   phoneDisplay: '07046019436',
 };
 
 export const telegramLink = 'https://t.me/deedeesmarketsupport';
+export const telegramChannelLink = 'https://t.me/deedeesmarketplace';
 
 /** t.me link for a channel or bot username (without @). */
 export const tgLink = (username: string) => `https://t.me/${username}`;
