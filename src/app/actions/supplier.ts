@@ -67,3 +67,13 @@ export async function refundSupplierOrderAction(_: FormState, fd: FormData): Pro
   revalidatePath('/admin/supplier');
   return done ? { ok: 'Refunded to the customer’s wallet.' } : { error: 'This order was already finished.' };
 }
+
+export async function toggleSupplierListing(_: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const { prisma } = await import('@/lib/db');
+  const id = String(fd.get('id') ?? '');
+  const show = fd.get('show') === '1';
+  await prisma.listing.updateMany({ where: { id, supplier: { not: null } }, data: { active: show } });
+  revalidatePath('/admin/supplier');
+  return { ok: show ? 'Shown to customers.' : 'Hidden from customers.' };
+}

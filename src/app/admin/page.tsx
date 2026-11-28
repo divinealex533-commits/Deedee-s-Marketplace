@@ -55,7 +55,7 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
     prisma.order.findMany({ where: { createdAt: { gte: weekStart }, status: { not: 'REFUNDED' } }, select: { createdAt: true, amount: true } }),
     prisma.user.findMany({ where: { role: 'USER' }, orderBy: { createdAt: 'desc' }, take: 5, select: { id: true, name: true, accountType: true, createdAt: true } }),
     prisma.order.findMany({ orderBy: { createdAt: 'desc' }, take: 6, include: { user: { select: { name: true } }, listing: { select: { title: true } } } }),
-    prisma.listing.findMany({ where: { active: true }, select: { id: true, title: true, _count: { select: { credentials: { where: { status: 'AVAILABLE' } } } } } }),
+    prisma.listing.findMany({ where: { active: true, supplier: null }, select: { id: true, title: true, _count: { select: { credentials: { where: { status: 'AVAILABLE' } } } } } }),
     prisma.deposit.aggregate({ where: { status: 'PENDING' }, _count: true, _sum: { amount: true } }),
     prisma.checkout.aggregate({ where: { status: 'UNDER_REVIEW' }, _count: true, _sum: { amount: true } }),
     prisma.sellerSubscription.count({ where: { status: 'PENDING' } }),

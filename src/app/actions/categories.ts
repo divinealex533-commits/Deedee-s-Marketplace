@@ -93,3 +93,18 @@ export async function setCategoryListings(_: FormState, fd: FormData): Promise<F
   refresh();
   return { ok: ids.length ? `${ids.length} listing${ids.length === 1 ? '' : 's'} now in “${cat.name}”.` : `“${cat.name}” is now empty.` };
 }
+
+/** JosixLog products: puts every supplier product of the ticked platforms in this category (there are too many to tick one by one). */
+export async function setCategorySupplierPlatforms(_: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const id = String(fd.get('id') ?? '');
+  const platforms = fd.getAll('platform').map((p) => String(p)).filter(Boolean);
+  const cat = await prisma.category.findUnique({ where: { id }, select: { name: true } });
+  if (!cat) return { error: 'That category no longer exists.' };
+  const [added] = await prisma.$transaction([
+    prisma.listing.updateMany({ where: { supplier: { not: null }, platform: { in: platforms } }, data: { categoryId: id } }),
+    prisma.listing.updateMany({ where: { supplier: { not: null }, categoryId: id, platform: { notIn: platforms } }, data: { categoryId: null } }),
+  ]);
+  refresh();
+  return { ok: `${added.count} JosixLog product${added.count === 1 ? '' : 's'} now in “${cat.name}”.` };
+}

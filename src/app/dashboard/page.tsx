@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { unstable_cache } from 'next/cache';
 import {
   ArrowDownLeft, ArrowRight, ArrowUpRight, Check, Gift, Headphones, Hourglass, Package, ShoppingBag, Sparkles, Wallet,
 } from 'lucide-react';
@@ -15,6 +16,17 @@ import { getTelegramConfig } from '@/lib/settings';
 import OrderCard from './OrderCard';
 
 export const metadata = { title: 'Dashboard' };
+
+/** Listings with stock, for the "Shop by category" row. Cached for a minute (there can be thousands). */
+const getStockRows = unstable_cache(
+  () =>
+    prisma.listing.findMany({
+      where: { active: true, OR: [{ credentials: { some: { status: 'AVAILABLE' } } }, { supplierStock: { gt: 0 } }] },
+      select: { platform: true, supplierStock: true, category: { select: { name: true, emoji: true, order: true } }, _count: { select: { credentials: { where: { status: 'AVAILABLE' } } } } },
+    }),
+  ['dashboard-stock-rows'],
+  { revalidate: 60 },
+);
 
 /** "Good morning" etc. in Lagos time */
 function greeting() {
@@ -41,10 +53,7 @@ export default async function DashboardPage({
     }),
     prisma.transaction.findMany({ where: { userId: user.id, status: 'SUCCESS' }, orderBy: { createdAt: 'desc' }, take: 6 }),
     prisma.transaction.count({ where: { userId: user.id, type: 'FUNDING', status: 'SUCCESS' } }),
-    prisma.listing.findMany({
-      where: { active: true, OR: [{ credentials: { some: { status: 'AVAILABLE' } } }, { supplierStock: { gt: 0 } }] },
-      select: { platform: true, supplierStock: true, category: { select: { name: true, emoji: true, order: true } }, _count: { select: { credentials: { where: { status: 'AVAILABLE' } } } } },
-    }),
+    getStockRows(),
   ]);
 
   const myReviews = await prisma.review.findMany({ where: { userId: user.id }, select: { listingId: true, rating: true, comment: true } });

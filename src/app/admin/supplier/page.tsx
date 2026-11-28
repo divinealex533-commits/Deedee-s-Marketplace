@@ -7,7 +7,7 @@ import { getJosixConfig, SUPPLIER } from '@/lib/josix';
 import ActionForm from '@/components/ActionForm';
 import CopyButton from '@/components/CopyButton';
 import {
-  checkSupplierOrderAction, pasteSupplierLogins, refundSupplierOrderAction, saveSupplierSettings, supplierBalance, syncSupplier,
+  checkSupplierOrderAction, pasteSupplierLogins, refundSupplierOrderAction, saveSupplierSettings, supplierBalance, syncSupplier, toggleSupplierListing,
 } from '@/app/actions/supplier';
 
 export const metadata = { title: 'Supplier' };
@@ -106,7 +106,7 @@ export default async function SupplierPage({ searchParams }: { searchParams: Pro
           <ActionForm action={supplierBalance} submit="Check my JosixLog balance" pendingText="Checking…" buttonClass="btn btn-ghost w-full" />
           <p className="text-[13px] text-muted">
             Keep your JosixLog wallet funded: if it runs out, customer orders fail and are refunded automatically.
-            Imported products appear in <Link href="/admin/credentials" className="font-medium text-accent-text">Credentials pool</Link> marked “by JosixLog”, where you can hide any you don’t want to sell, and in <Link href="/admin/categories" className="font-medium text-accent-text">Categories</Link>.
+            Hide any product you don’t want to sell in the Price check list below, and group them for customers in <Link href="/admin/categories" className="font-medium text-accent-text">Categories</Link>.
           </p>
         </section>
       </div>
@@ -121,8 +121,8 @@ export default async function SupplierPage({ searchParams }: { searchParams: Pro
         </form>
         {priceCheck.length ? (
           <div className="table-wrap mt-4">
-            <table className="data-table min-w-[640px]">
-              <thead><tr><th scope="col">Product</th><th scope="col">JosixLog price</th><th scope="col">Your price</th><th scope="col">Your markup</th><th scope="col">Stock</th></tr></thead>
+            <table className="data-table min-w-[760px]">
+              <thead><tr><th scope="col">Product</th><th scope="col">JosixLog price</th><th scope="col">Your price</th><th scope="col">Your markup</th><th scope="col">Stock</th><th scope="col">Customers see it</th></tr></thead>
               <tbody>
                 {priceCheck.map((l) => {
                   const mk = l.price - (l.supplierCost ?? 0);
@@ -136,6 +136,12 @@ export default async function SupplierPage({ searchParams }: { searchParams: Pro
                       <td className="font-semibold text-white">{naira(l.price)}</td>
                       <td className={mk === cfg.markup * 100 ? 'font-semibold text-success' : 'font-semibold text-warn'}>+{naira(mk)}</td>
                       <td className="text-soft">{l.supplierStock}</td>
+                      <td>
+                        <ActionForm action={toggleSupplierListing} submit={l.active ? 'Hide' : 'Show'} pendingText="…" buttonClass={l.active ? 'btn btn-ghost btn-sm' : 'btn btn-primary btn-sm'} className="flex items-center gap-2">
+                          <input type="hidden" name="id" value={l.id} />
+                          <input type="hidden" name="show" value={l.active ? '0' : '1'} />
+                        </ActionForm>
+                      </td>
                     </tr>
                   );
                 })}

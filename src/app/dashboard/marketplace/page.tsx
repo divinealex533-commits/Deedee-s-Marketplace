@@ -1,40 +1,97 @@
 import Link from 'next/link';
+import { unstable_cache } from 'next/cache';
+import type { Prisma } from '@prisma/client';
+import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { naira } from '@/lib/format';
 import { displayBalance } from '@/lib/displayBalance';
 import { itemPreview } from '@/lib/image';
-import StockBrowser from '@/components/StockBrowser';
+import ProductCard from '@/components/ProductCard';
+import CategoryTile from '@/components/CategoryTile';
 import { ratingsByListing } from '@/lib/reviews';
 
 export const metadata = { title: 'Marketplace' };
 
+const PER_PAGE = 24;
+
+/** Category chips with stock counts. Cached for a minute so thousands of listings don't slow every visit. */
+const getCategoryChips = unstable_cache(
+  async () => {
+    const rows = await prisma.listing.findMany({
+      where: { active: true, OR: [{ credentials: { some: { status: 'AVAILABLE' } } }, { supplierStock: { gt: 0 } }] },
+      select: { platform: true, supplierStock: true, category: { select: { name: true, emoji: true, order: true } }, _count: { select: { credentials: { where: { status: 'AVAILABLE' } } } } },
+    });
+    const m = new Map<string, { name: string; emoji: string; order: number; listings: number }>();
+    for (const l of rows) {
+      const name = l.category?.name ?? l.platform;
+      const c = m.get(name) ?? { name, emoji: l.category?.emoji ?? '', order: l.category?.order ?? 1000, listings: 0 };
+      c.listings++;
+      m.set(name, c);
+    }
+    return [...m.values()].sort((a, b) => a.order - b.order || b.listings - a.listings);
+  },
+  ['marketplace-chips'],
+  { revalidate: 60 },
+);
+
 export default async function MarketplacePage({
   searchParams,
 }: {
-  searchParams: Promise<{ platform?: string; category?: string; q?: string }>;
+  searchParams: Promise<{ platform?: string; category?: string; q?: string; page?: string }>;
 }) {
   const user = await requireUser();
-  const { platform, category, q } = await searchParams;
+  const sp = await searchParams;
+  const group = (sp.category ?? sp.platform ?? '').trim();
+  const q = (sp.q ?? '').trim().slice(0, 80);
+  const page = Math.max(1, Math.floor(Number(sp.page)) || 1);
 
-  const [listings] = await Promise.all([
+  // Only listings with stock; filter by category (or platform when uncategorised) and search words
+  const where: Prisma.ListingWhereInput = {
+    active: true,
+    AND: [
+      { OR: [{ credentials: { some: { status: 'AVAILABLE' } } }, { supplierStock: { gt: 0 } }] },
+      ...(group ? [{ OR: [{ category: { name: group } }, { categoryId: null, platform: group }] }] : []),
+      ...q.split(/\s+/).filter(Boolean).slice(0, 5).map((w) => ({
+        OR: [{ title: { contains: w, mode: 'insensitive' as const } }, { platform: { contains: w, mode: 'insensitive' as const } }, { description: { contains: w, mode: 'insensitive' as const } }],
+      })),
+    ],
+  };
+
+  const [chips, total, listings] = await Promise.all([
+    getCategoryChips(),
+    prisma.listing.count({ where }),
     prisma.listing.findMany({
-      where: {
-        active: true,
-      },
+      where,
       include: {
-            category: { select: { name: true, emoji: true } },
-            seller: { select: { name: true } },
-            _count: { select: { credentials: { where: { status: 'AVAILABLE' } } } },
-            credentials: { where: { status: 'AVAILABLE' }, orderBy: { createdAt: 'asc' }, take: 3, select: { id: true, previewUrl: true } },
-          },
-      orderBy: { createdAt: 'desc' },
+        category: { select: { name: true, emoji: true } },
+        seller: { select: { name: true } },
+        _count: { select: { credentials: { where: { status: 'AVAILABLE' } } } },
+        credentials: { where: { status: 'AVAILABLE' }, orderBy: { createdAt: 'asc' }, take: 3, select: { id: true, previewUrl: true } },
+      },
+      // Your own stock first, then supplier products
+      orderBy: [{ supplier: { sort: 'desc', nulls: 'first' } }, { createdAt: 'desc' }],
+      skip: (page - 1) * PER_PAGE,
+      take: PER_PAGE,
     }),
   ]);
   const ratings = await ratingsByListing(listings.map((l) => l.id));
-  // In-stock listings first
-  const inStock = (l: (typeof listings)[number]) => (l.supplier ? l.supplierStock : l._count.credentials) > 0;
-  listings.sort((a, b) => Number(inStock(b)) - Number(inStock(a)));
+  const pages = Math.max(1, Math.ceil(total / PER_PAGE));
+
+  const href = (over: { category?: string | null; q?: string | null; page?: number }) => {
+    const p = new URLSearchParams();
+    const c = over.category === undefined ? group : over.category;
+    const s = over.q === undefined ? q : over.q;
+    if (c) p.set('category', c);
+    if (s) p.set('q', s);
+    if (over.page && over.page > 1) p.set('page', String(over.page));
+    const str = p.toString();
+    return `/dashboard/marketplace${str ? `?${str}` : ''}`;
+  };
+  const chip = (on: boolean) =>
+    `flex shrink-0 flex-col items-center gap-1.5 rounded-2xl border px-3 py-2.5 text-[13px] font-medium transition min-w-[80px] ${
+      on ? 'border-accent bg-accent/15 text-white ring-1 ring-accent' : 'border-line2 bg-panel text-soft hover:text-white'
+    }`;
 
   return (
     <>
@@ -50,13 +107,92 @@ export default async function MarketplacePage({
         </div>
       </div>
 
-      <StockBrowser
-        hrefBase="/dashboard/marketplace"
-        initialPlatform={category ?? platform ?? ''}
-        initialQuery={q ?? ''}
-        emptyText="No listings match that right now. Try another word or category, or message support."
-        cards={listings.map((l) => ({ id: l.id, title: l.title, platform: l.platform, category: l.category?.name, categoryEmoji: l.category?.emoji, seller: l.seller?.name ?? null, description: l.description, price: l.price, stock: l.supplier ? l.supplierStock : l._count.credentials, walletOnly: Boolean(l.supplier), imageAt: l.imageAt, rating: ratings[l.id], showLogin: l.showLogin, items: l.credentials.map((c, i) => ({ id: c.id, ...itemPreview(c.previewUrl, i + 1) })) }))}
-      />
+      {/* Search */}
+      <form role="search" action="/dashboard/marketplace" className="relative">
+        {group && <input type="hidden" name="category" value={group} />}
+        <Search aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-placeholder" />
+        <label htmlFor="stock-search" className="sr-only">Search accounts</label>
+        <input id="stock-search" type="search" name="q" defaultValue={q} placeholder="Search accounts… then press Enter" autoComplete="off" className="input h-14 rounded-2xl pl-12 pr-28 text-[16px]" />
+        <button type="submit" className="btn btn-primary absolute right-2 top-1/2 -translate-y-1/2 px-4 py-2">Search</button>
+      </form>
+
+      {/* Categories */}
+      {chips.length > 1 && (
+        <nav aria-label="Categories" className="-mx-1 flex gap-2.5 overflow-x-auto px-1 pb-1">
+          <Link href={href({ category: null, page: 1 })} aria-current={!group ? 'page' : undefined} className={chip(!group)}>
+            <span aria-hidden="true" className="emoji flex h-9 w-9 items-center justify-center rounded-xl bg-line text-xl leading-none">🛍️</span>
+            All
+          </Link>
+          {chips.map((c) => (
+            <Link key={c.name} href={href({ category: c.name, page: 1 })} aria-current={group === c.name ? 'page' : undefined} className={chip(group === c.name)}>
+              <span className="relative">
+                <CategoryTile name={c.name} emoji={c.emoji} size={36} />
+                <span className="absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-white">{c.listings}</span>
+              </span>
+              <span className="max-w-[88px] truncate">{c.name}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted" aria-live="polite">
+        <span>
+          {total.toLocaleString()} listing{total === 1 ? '' : 's'}{group ? ` in ${group}` : ''}{q ? ` for “${q}”` : ''}
+          {pages > 1 ? ` · page ${page} of ${pages}` : ''}
+        </span>
+        {(group || q) && (
+          <Link href="/dashboard/marketplace" className="inline-flex items-center gap-1 font-medium text-accent-text"><X className="h-4 w-4" aria-hidden="true" /> Clear filters</Link>
+        )}
+      </div>
+
+      {listings.length ? (
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {listings.map((l) => (
+            <ProductCard
+              key={l.id}
+              href={`/dashboard/marketplace/${l.id}`}
+              p={{
+                id: l.id,
+                title: l.title,
+                platform: l.platform,
+                category: l.category?.name,
+                categoryEmoji: l.category?.emoji,
+                seller: l.seller?.name ?? null,
+                description: l.description,
+                price: l.price,
+                stock: l.supplier ? l.supplierStock : l._count.credentials,
+                walletOnly: Boolean(l.supplier),
+                imageAt: l.imageAt,
+                rating: ratings[l.id],
+                showLogin: l.showLogin,
+                items: l.credentials.map((c, i) => ({ id: c.id, ...itemPreview(c.previewUrl, i + 1) })),
+              }}
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="card p-10 text-center">
+          <p className="font-semibold text-white">No results</p>
+          <p className="mt-1 text-muted">No listings match that right now. Try another word or category, or message support.</p>
+          <Link href="/dashboard/marketplace" className="btn btn-ghost btn-sm mt-4">Show everything</Link>
+        </div>
+      )}
+
+      {pages > 1 && (
+        <nav aria-label="Pages" className="flex items-center justify-center gap-3">
+          {page > 1 ? (
+            <Link href={href({ page: page - 1 })} className="btn btn-ghost"><ChevronLeft className="h-4 w-4" aria-hidden="true" /> Previous</Link>
+          ) : (
+            <span className="btn btn-ghost pointer-events-none opacity-40"><ChevronLeft className="h-4 w-4" aria-hidden="true" /> Previous</span>
+          )}
+          <span className="text-sm text-muted">{page} / {pages}</span>
+          {page < pages ? (
+            <Link href={href({ page: page + 1 })} className="btn btn-primary">Next <ChevronRight className="h-4 w-4" aria-hidden="true" /></Link>
+          ) : (
+            <span className="btn btn-ghost pointer-events-none opacity-40">Next <ChevronRight className="h-4 w-4" aria-hidden="true" /></span>
+          )}
+        </nav>
+      )}
     </>
   );
 }

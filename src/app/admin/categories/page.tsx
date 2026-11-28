@@ -2,7 +2,7 @@ import { prisma } from '@/lib/db';
 import ActionForm from '@/components/ActionForm';
 import CategoryTile from '@/components/CategoryTile';
 import { PlatformTile } from '@/components/PlatformIcon';
-import { createCategory, deleteCategory, setCategoryListings, updateCategory } from '@/app/actions/categories';
+import { createCategory, deleteCategory, setCategoryListings, setCategorySupplierPlatforms, updateCategory } from '@/app/actions/categories';
 
 export const metadata = { title: 'Categories' };
 export const dynamic = 'force-dynamic';
@@ -12,8 +12,18 @@ const EMOJIS = ['💬', '📱', '📧', '🎬', '🎵', '🎮', '📸', '👥', 
 export default async function CategoriesPage() {
   const [categories, listings] = await Promise.all([
     prisma.category.findMany({ orderBy: [{ order: 'asc' }, { name: 'asc' }], include: { _count: { select: { listings: true } } } }),
-    prisma.listing.findMany({ orderBy: [{ platform: 'asc' }, { title: 'asc' }], select: { id: true, title: true, platform: true, active: true, categoryId: true } }),
+    prisma.listing.findMany({ where: { supplier: null }, orderBy: [{ platform: 'asc' }, { title: 'asc' }], select: { id: true, title: true, platform: true, active: true, categoryId: true } }),
   ]);
+  // JosixLog products are grouped by platform (thousands of them)
+  const supplierRows = await prisma.listing.groupBy({ by: ['platform', 'categoryId'], where: { supplier: { not: null } }, _count: { _all: true } });
+  const supplierPlatforms = new Map<string, { count: number; cats: Set<string | null> }>();
+  for (const r of supplierRows) {
+    const p = supplierPlatforms.get(r.platform) ?? { count: 0, cats: new Set<string | null>() };
+    p.count += r._count._all;
+    p.cats.add(r.categoryId);
+    supplierPlatforms.set(r.platform, p);
+  }
+  const supplierList = [...supplierPlatforms].sort((a, b) => a[0].localeCompare(b[0]));
   const nameOf = new Map(categories.map((c) => [c.id, c.name]));
   const uncategorised = listings.filter((l) => !l.categoryId).length;
 
@@ -100,6 +110,27 @@ export default async function CategoriesPage() {
                   )}
                 </fieldset>
               </ActionForm>
+
+              {supplierList.length > 0 && (
+                <ActionForm action={setCategorySupplierPlatforms} submit="Save JosixLog products" buttonClass="btn btn-ghost w-full">
+                  <input type="hidden" name="id" value={c.id} />
+                  <fieldset>
+                    <legend className="label">JosixLog products, by platform</legend>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {supplierList.map(([name, p]) => (
+                        <label key={name} className="flex items-center gap-3 rounded-xl border border-line px-3 py-2.5 text-soft has-[:checked]:border-accent has-[:checked]:bg-accent/10">
+                          <input type="checkbox" name="platform" value={name} defaultChecked={p.cats.has(c.id)} className="h-4 w-4 shrink-0" />
+                          <PlatformTile platform={name} size={26} />
+                          <span className="min-w-0">
+                            <span className="block truncate text-white">{name}</span>
+                            <span className="block text-[12px] text-muted">{p.count} product{p.count === 1 ? '' : 's'}</span>
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                </ActionForm>
+              )}
 
               <details className="rounded-xl border border-line [&_summary::-webkit-details-marker]:hidden">
                 <summary className="cursor-pointer list-none px-4 py-3 text-sm font-medium text-accent-text">Rename, reorder or delete</summary>
