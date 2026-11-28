@@ -4,6 +4,8 @@ import { formatDate } from '@/lib/format';
 import { prisma } from '@/lib/db';
 import CopyButton from '@/components/CopyButton';
 import ChangePasswordForm from './ChangePasswordForm';
+import AvatarForm from './AvatarForm';
+import { initials } from '@/lib/format';
 import { logoutEverywhere } from '@/app/actions/auth';
 import { SITE_URL } from '@/lib/site';
 
@@ -20,6 +22,10 @@ export default async function SettingsPage() {
         <h1 className="font-display text-3xl font-bold text-white">Settings</h1>
         <p className="mt-1 text-muted">Your profile, security and referral link.</p>
       </div>
+      <section id="photo" aria-labelledby="photo-title" className="card scroll-mt-24 p-6">
+        <h2 id="photo-title" className="mb-4 text-lg font-semibold text-white">Profile photo</h2>
+        <AvatarForm current={user.avatarAt ? `/api/avatars/${user.id}?v=${user.avatarAt.getTime()}` : null} initials={initials(user.name)} />
+      </section>
       <div className="flex flex-wrap gap-5">
         <section aria-labelledby="profile" className="card min-w-0 flex-[1_1_320px] p-6">
           <h2 id="profile" className="mb-4 text-lg font-semibold text-white">Profile</h2>

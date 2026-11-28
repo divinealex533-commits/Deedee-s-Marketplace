@@ -18,7 +18,7 @@ export default function AppShell({
   children,
 }: {
   items: NavItem[];
-  user: { name: string; email: string };
+  user: { id?: string; name: string; email: string; avatarAt?: Date | null };
   balance?: number;
   badge: string;
   homeHref: string;
@@ -60,9 +60,14 @@ export default function AppShell({
             <div className="truncate font-semibold text-white">{user.name}</div>
             <div className="hidden truncate text-[13px] text-muted sm:block">{user.email}</div>
           </div>
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-accent to-[#8B72FF] font-bold text-white ring-2 ring-accent/30" aria-hidden="true">
-            {initials(user.name)}
-          </div>
+          <Link href={homeHref === '/admin' ? '/dashboard/settings' : '/dashboard/settings#photo'} aria-label="Your profile photo and settings" className="theme-fixed flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-accent to-[#8B72FF] font-bold text-white ring-2 ring-accent/30 transition hover:ring-accent">
+            {user.avatarAt && user.id ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={`/api/avatars/${user.id}?v=${user.avatarAt.getTime()}`} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <span aria-hidden="true">{initials(user.name)}</span>
+            )}
+          </Link>
           <span className="lg:hidden"><LogoutButton compact /></span>
         </header>
         <main className="relative space-y-7 px-5 py-8 sm:px-8 lg:px-10">

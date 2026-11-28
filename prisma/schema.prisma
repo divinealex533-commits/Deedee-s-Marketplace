@@ -83,6 +83,9 @@ enum TxStatus {
 model User {
   id            String        @id @default(cuid())
   name          String
+  /// Set when the user uploads a profile photo (also busts the image cache)
+  avatarAt      DateTime?
+  avatar        UserAvatar?
   email         String        @unique
   phone         String        @unique
   passwordHash  String
@@ -483,4 +486,12 @@ model SupplierOrder {
   @@index([status, createdAt])
   @@index([userId, createdAt])
   @@index([supplierOrderId])
+}
+
+/// Profile photo, kept in its own table so user queries don't load image bytes.
+model UserAvatar {
+  userId String @id
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  data   Bytes
+  type   String
 }
