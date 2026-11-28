@@ -48,7 +48,7 @@ const getHomeData = unstable_cache(
       const dealSelect = { id: true, title: true, platform: true, price: true } as const;
       const [ownDeals, supDeals] = await Promise.all([
         prisma.listing.findMany({ where: { active: true, supplier: null, credentials: { some: { status: 'AVAILABLE' } } }, orderBy: { createdAt: 'desc' }, take: 2, select: dealSelect }),
-        prisma.listing.findMany({ where: { active: true, supplier: { not: null }, supplierStock: { gt: 0 } }, orderBy: { supplierStock: 'desc' }, take: 4, select: dealSelect }),
+        prisma.listing.findMany({ where: { active: true, supplier: { not: null }, supplierStock: { gt: 20 }, supplierCost: { gte: 10000 } }, orderBy: { supplierStock: 'desc' }, take: 4, select: dealSelect }),
       ]);
       const deals = [...ownDeals, ...supDeals].slice(0, 4);
       return {
@@ -65,7 +65,7 @@ const getHomeData = unstable_cache(
       return { users: 0, delivered: 0, products: 0, deals: [] as { id: string; title: string; platform: string; price: number }[], inStock: 0, categories: [] as { name: string; emoji: string; order: number; stock: number }[], reviews: [], overall: { avg: 0, count: 0 } };
     }
   },
-  ['home-data-v6'],
+  ['home-data-v7'],
   { revalidate: 60 },
 );
 
