@@ -167,6 +167,8 @@ function normalise(p: Record<string, unknown>): JProduct | null {
   if (!Number.isFinite(price_cents)) return null;
   // Some sellers on JosixLog price in naira, others in dollars: use the product's own currency when it says
   const cur = String(p.currency ?? p.currency_code ?? p.price_currency ?? (p.price_cents_currency as string) ?? '').trim().toUpperCase();
+  // JosixLog also sends its own naira price (market_price_cents, in kobo): use that when it's there
+  const ngnKobo = String(p.market_price_currency ?? '').toUpperCase() === 'NGN' ? num(p.market_price_cents) : NaN;
   const stock = num(p.stock_value, p.stock, p.available_stock, p.quantity, p.qty);
   return {
     id: id as string | number,
@@ -174,8 +176,8 @@ function normalise(p: Record<string, unknown>): JProduct | null {
     description: decodeText(decodeText(String(p.description ?? p.details ?? ''))),
     category_id: Number.isFinite(num(p.category_id)) ? num(p.category_id) : undefined,
     provider_category: typeof p.provider_category === 'string' ? p.provider_category : typeof p.category === 'string' ? p.category : undefined,
-    price_cents,
-    currency: cur || undefined,
+    price_cents: Number.isFinite(ngnKobo) && ngnKobo > 0 ? ngnKobo : price_cents,
+    currency: Number.isFinite(ngnKobo) && ngnKobo > 0 ? 'NGN' : cur || undefined,
     stock_value: Number.isFinite(stock) ? stock : 0,
     is_out_of_stock: p.is_out_of_stock === true || p.in_stock === false,
     is_active: p.is_active !== false && p.active !== false && p.status !== 'inactive',
