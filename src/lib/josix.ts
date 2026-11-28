@@ -330,8 +330,40 @@ export async function syncJosix(): Promise<{ ok: true; added: number; updated: n
   await prisma.setting.upsert({ where: { key: 'josix-sample' }, create: { key: 'josix-sample', value: sampleValue }, update: { value: sampleValue } });
   for (let i = 0; i < updates.length; i += 100) await prisma.$transaction(updates.slice(i, i + 100));
 
+  await autoCategoriseSupplier();
   await saveJosixConfig({ ...cfg, lastSync: new Date().toISOString(), lastSyncNote: `${products.length} products · ${added} new · ${updated} updated${blocked ? ` · ${blocked} blocked` : ''}` });
   return { ok: true, added, updated, total: products.length };
+}
+
+const TEXTING = ['Google Voice', 'TextPlus', 'Text Now', 'TextNow', 'NextPlus', 'Talkatone', 'TextFree', 'Pinger'];
+
+/**
+ * Puts uncategorised JosixLog products into your categories:
+ * same platform as your own products in a category (e.g. Facebook), a category named after the platform,
+ * and texting apps (Google Voice, TextPlus…) into a category with "text" in its name.
+ * Products you placed yourself are never moved.
+ */
+export async function autoCategoriseSupplier() {
+  const [cats, own] = await Promise.all([
+    prisma.category.findMany({ select: { id: true, name: true } }),
+    prisma.listing.findMany({ where: { supplier: null, categoryId: { not: null } }, select: { platform: true, categoryId: true } }),
+  ]);
+  const map = new Map<string, string>();
+  for (const c of cats) map.set(c.name.toLowerCase(), c.id);
+  for (const l of own) if (l.platform !== 'Other' && l.categoryId && !map.has(l.platform.toLowerCase())) map.set(l.platform.toLowerCase(), l.categoryId);
+  const texting = cats.find((c) => /text/i.test(c.name));
+  if (texting) for (const t of TEXTING) if (!map.has(t.toLowerCase())) map.set(t.toLowerCase(), texting.id);
+  const byCat = new Map<string, string[]>();
+  for (const [platform, id] of map) byCat.set(id, [...(byCat.get(id) ?? []), platform]);
+  let moved = 0;
+  for (const [id, platforms] of byCat) {
+    const r = await prisma.listing.updateMany({
+      where: { supplier: { not: null }, categoryId: null, OR: platforms.map((pl) => ({ platform: { equals: pl, mode: 'insensitive' as const } })) },
+      data: { categoryId: id },
+    });
+    moved += r.count;
+  }
+  return moved;
 }
 
 // ── Delivery ─────────────────────────────────────────

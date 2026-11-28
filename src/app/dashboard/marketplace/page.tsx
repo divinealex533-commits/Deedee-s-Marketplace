@@ -59,23 +59,38 @@ export default async function MarketplacePage({
     ],
   };
 
-  const [chips, total, listings] = await Promise.all([
-    getCategoryChips(),
-    prisma.listing.count({ where }),
-    prisma.listing.findMany({
-      where,
-      include: {
-        category: { select: { name: true, emoji: true } },
-        seller: { select: { name: true } },
-        _count: { select: { credentials: { where: { status: 'AVAILABLE' } } } },
-        credentials: { where: { status: 'AVAILABLE' }, orderBy: { createdAt: 'asc' }, take: 3, select: { id: true, previewUrl: true } },
-      },
-      // Your own stock first, then supplier products
-      orderBy: [{ supplier: { sort: 'desc', nulls: 'first' } }, { createdAt: 'desc' }],
-      skip: (page - 1) * PER_PAGE,
-      take: PER_PAGE,
-    }),
+  const include = {
+    category: { select: { name: true, emoji: true } },
+    seller: { select: { name: true } },
+    _count: { select: { credentials: { where: { status: 'AVAILABLE' as const } } } },
+    credentials: { where: { status: 'AVAILABLE' as const }, orderBy: { createdAt: 'asc' as const }, take: 3, select: { id: true, previewUrl: true } },
+  };
+  const ownWhere: Prisma.ListingWhereInput = { AND: [where, { supplier: null }] };
+  const supWhere: Prisma.ListingWhereInput = { AND: [where, { supplier: { not: null } }] };
+  const [chips, ownTotal, supTotal] = await Promise.all([getCategoryChips(), prisma.listing.count({ where: ownWhere }), prisma.listing.count({ where: supWhere })]);
+  const total = ownTotal + supTotal;
+
+  // Mix your own products in with JosixLog's: every 3rd card is yours until yours run out,
+  // so customers see both kinds on every page instead of only yours first.
+  const start = (page - 1) * PER_PAGE;
+  const end = Math.min(start + PER_PAGE, total);
+  // How many of yours come before position k (when JosixLog runs out, yours fill the rest)
+  const ownBefore = (k: number) => Math.min(ownTotal, Math.max(Math.min(ownTotal, Math.ceil(k / 3)), k - supTotal));
+  const o0 = ownBefore(start);
+  const o1 = ownBefore(Math.max(start, end));
+  const s0 = start - o0;
+  const s1 = Math.max(start, end) - o1;
+  const [ownRows, supRows] = await Promise.all([
+    o1 > o0 ? prisma.listing.findMany({ where: ownWhere, include, orderBy: { createdAt: 'desc' }, skip: o0, take: o1 - o0 }) : [],
+    s1 > s0 ? prisma.listing.findMany({ where: supWhere, include, orderBy: { createdAt: 'desc' }, skip: s0, take: s1 - s0 }) : [],
   ]);
+  const listings: (typeof supRows)[number][] = [];
+  let oi = 0;
+  let si = 0;
+  for (let k = start; k < end; k++) {
+    const next = ownBefore(k + 1) > ownBefore(k) ? ownRows[oi++] : supRows[si++];
+    if (next) listings.push(next);
+  }
   const ratings = await ratingsByListing(listings.map((l) => l.id));
   const pages = Math.max(1, Math.ceil(total / PER_PAGE));
 
