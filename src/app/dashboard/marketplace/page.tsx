@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { unstable_cache } from 'next/cache';
 import type { Prisma } from '@prisma/client';
 import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
@@ -88,6 +89,7 @@ export default async function MarketplacePage({
     const str = p.toString();
     return `/dashboard/marketplace${str ? `?${str}` : ''}`;
   };
+  if (page > pages) redirect(href({ page: pages }));
   const chip = (on: boolean) =>
     `flex shrink-0 flex-col items-center gap-1.5 rounded-2xl border px-3 py-2.5 text-[13px] font-medium transition min-w-[80px] ${
       on ? 'border-accent bg-accent/15 text-white ring-1 ring-accent' : 'border-line2 bg-panel text-soft hover:text-white'
@@ -179,17 +181,29 @@ export default async function MarketplacePage({
       )}
 
       {pages > 1 && (
-        <nav aria-label="Pages" className="flex items-center justify-center gap-3">
-          {page > 1 ? (
-            <Link href={href({ page: page - 1 })} className="btn btn-ghost"><ChevronLeft className="h-4 w-4" aria-hidden="true" /> Previous</Link>
-          ) : (
-            <span className="btn btn-ghost pointer-events-none opacity-40"><ChevronLeft className="h-4 w-4" aria-hidden="true" /> Previous</span>
+        // Big, full-width buttons with space below so the floating Help button never covers them
+        <nav aria-label="Pages" className="mx-auto w-full max-w-xl space-y-3 pb-24 pt-2">
+          {page < pages && (
+            <Link href={href({ page: page + 1 })} scroll className="btn btn-primary w-full py-4 text-base">
+              Next page ({page + 1} of {pages}) <ChevronRight className="h-5 w-5" aria-hidden="true" />
+            </Link>
           )}
-          <span className="text-sm text-muted">{page} / {pages}</span>
-          {page < pages ? (
-            <Link href={href({ page: page + 1 })} className="btn btn-primary">Next <ChevronRight className="h-4 w-4" aria-hidden="true" /></Link>
-          ) : (
-            <span className="btn btn-ghost pointer-events-none opacity-40">Next <ChevronRight className="h-4 w-4" aria-hidden="true" /></span>
+          <div className="grid grid-cols-[1fr_auto] items-center gap-3">
+            {page > 1 ? (
+              <Link href={href({ page: page - 1 })} className="btn btn-ghost w-full py-3"><ChevronLeft className="h-4 w-4" aria-hidden="true" /> Previous page</Link>
+            ) : (
+              <Link href={href({ page: pages })} className="btn btn-ghost w-full py-3">Last page <ChevronRight className="h-4 w-4" aria-hidden="true" /></Link>
+            )}
+            <form action="/dashboard/marketplace" className="flex items-center gap-2">
+              {group && <input type="hidden" name="category" value={group} />}
+              {q && <input type="hidden" name="q" value={q} />}
+              <label htmlFor="go-page" className="sr-only">Go to page</label>
+              <input id="go-page" name="page" type="number" inputMode="numeric" min={1} max={pages} placeholder={String(page)} className="input w-20 py-3 text-center" />
+              <button type="submit" className="btn btn-ghost py-3">Go</button>
+            </form>
+          </div>
+          {page > 1 && (
+            <Link href={href({ page: 1 })} className="block text-center text-sm font-medium text-accent-text">Back to page 1</Link>
           )}
         </nav>
       )}

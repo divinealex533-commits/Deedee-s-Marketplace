@@ -79,6 +79,11 @@ export default async function SupplierPage({ searchParams }: { searchParams: Pro
                 <input id="markup" name="markup" type="number" min={0} step={1} defaultValue={cfg.markup} className="input" />
               </div>
               <div>
+                <label htmlFor="rate" className="label">Price rate (₦ per JosixLog unit)</label>
+                <input id="rate" name="rate" type="number" min={0.01} step="any" defaultValue={cfg.rate} className="input" aria-describedby="rate-help" />
+                <p id="rate-help" className="mt-1 text-[12px] text-muted">Fresh Proton Mail comes as 10 and costs ₦240, so 24. If JosixLog changes its prices, check one product and update this.</p>
+              </div>
+              <div>
                 <label htmlFor="webhookSecret" className="label">Webhook secret (optional)</label>
                 <input id="webhookSecret" name="webhookSecret" type="password" autoComplete="off" placeholder={cfg.webhookSecret ? 'Saved' : 'From JosixLog webhooks'} className="input font-mono" />
               </div>

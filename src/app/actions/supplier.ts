@@ -13,15 +13,17 @@ export async function saveSupplierSettings(_: FormState, fd: FormData): Promise<
   const webhookSecret = String(fd.get('webhookSecret') ?? '').trim() || cfg.webhookSecret;
   const markup = Number(fd.get('markup'));
   if (!Number.isFinite(markup) || markup < 0 || markup > 1_000_000) return { error: 'Enter the markup in naira, e.g. 3000.' };
+  const rate = Number(fd.get('rate') ?? cfg.rate);
+  if (!Number.isFinite(rate) || rate <= 0 || rate > 100_000) return { error: 'Enter the price rate, e.g. 24.' };
   if (apiKey && !/^mapi_\S+$/.test(apiKey)) return { error: 'That doesn’t look like a JosixLog key. It starts with mapi_ (copy the whole key).' };
   if (apiKey) {
-    const b = await josixBalance(apiKey);
+    const b = await josixBalance(apiKey, rate);
     if (!b.ok) return { error: `JosixLog didn’t accept the key: ${b.error}` };
   }
-  const markupChanged = markup !== cfg.markup;
-  await saveJosixConfig({ ...cfg, apiKey, webhookSecret, markup, enabled: fd.get('enabled') === 'on' && Boolean(apiKey) });
+  const markupChanged = markup !== cfg.markup || rate !== cfg.rate;
+  await saveJosixConfig({ ...cfg, apiKey, webhookSecret, markup, rate, enabled: fd.get('enabled') === 'on' && Boolean(apiKey) });
   revalidatePath('/admin/supplier');
-  return { ok: `Saved.${markupChanged ? ' Tap “Sync products” to apply the new markup to prices.' : ''}` };
+  return { ok: `Saved.${markupChanged ? ' Tap “Sync products” to update prices.' : ''}` };
 }
 
 export async function syncSupplier(_: FormState): Promise<FormState> {

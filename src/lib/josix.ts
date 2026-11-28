@@ -15,8 +15,8 @@ const BASE = 'https://josixlog.com/api/v1';
 /** Product words we refuse to import (stolen accounts, scam/fraud tools, non-consensual imagery). */
 const BLOCKED = /hack(ed)?\b|stolen|cracked|carding|\bcvv\b|fullz|bank ?logs?|fake (bank|balance|alert)|flip(ping)? (bank|money)|undress|nudif|cloth(es)? remov|deep ?nude|spoof|phish|keylog|\bcc dump|sim swap/i;
 
-export type JosixConfig = { apiKey: string; markup: number; webhookSecret: string; enabled: boolean; lastSync: string | null; lastSyncNote: string };
-const DEFAULTS: JosixConfig = { apiKey: '', markup: 3000, webhookSecret: '', enabled: false, lastSync: null, lastSyncNote: '' };
+export type JosixConfig = { apiKey: string; markup: number; rate: number; webhookSecret: string; enabled: boolean; lastSync: string | null; lastSyncNote: string };
+const DEFAULTS: JosixConfig = { apiKey: '', markup: 3000, rate: 24, webhookSecret: '', enabled: false, lastSync: null, lastSyncNote: '' };
 
 export async function getJosixConfig(): Promise<JosixConfig> {
   try {
@@ -74,12 +74,13 @@ async function call(apiKey: string, method: 'GET' | 'POST', path: string, body?:
 const msg = (r: ApiResult) => String(r.body?.message ?? (r.network ? 'Could not reach JosixLog.' : `JosixLog error ${r.status}`));
 
 /** Supplier wallet balance in kobo, or an error message. */
-export async function josixBalance(apiKey: string): Promise<{ ok: true; kobo: number } | { ok: false; error: string }> {
+export async function josixBalance(apiKey: string, rate?: number): Promise<{ ok: true; kobo: number } | { ok: false; error: string }> {
+  const perUnit = rate ?? (await getJosixConfig()).rate;
   const r = await call(apiKey, 'GET', '/wallet');
   if (!r.ok) return { ok: false, error: msg(r) };
   const d = (r.body?.data ?? {}) as { balance_cents?: number; balance?: number };
-  const kobo = typeof d.balance_cents === 'number' ? d.balance_cents : Math.round(Number(d.balance ?? 0) * 100);
-  return { ok: true, kobo };
+  const units = typeof d.balance_cents === 'number' ? d.balance_cents : Number(d.balance ?? 0) * 100;
+  return { ok: true, kobo: toKobo(units, perUnit) };
 }
 
 /** Finds the list in a reply, whether it is data: [...] or data: { items/products/data: [...] }. */
@@ -132,6 +133,30 @@ const num = (...vals: unknown[]) => {
   return NaN;
 };
 
+/**
+ * JosixLog's API price unit is not kobo: "Fresh Proton Mail" comes through as 10 but costs ₦240 on JosixLog,
+ * so each unit is worth `rate` naira (default 24). Returns kobo.
+ */
+export function toKobo(units: number, rate: number) {
+  return Math.max(0, Math.round(units * (Number.isFinite(rate) && rate > 0 ? rate : 24) * 100));
+}
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '–', mdash: '—', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“', hellip: '…' };
+/** Turns "&amp;" and "&#39;" back into normal characters and strips HTML tags. */
+export function decodeText(t: string) {
+  return t
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
+      if (e[0] === '#') {
+        const n = e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+        return Number.isFinite(n) && n > 0 && n < 0x110000 ? String.fromCodePoint(n) : m;
+      }
+      return ENTITIES[e.toLowerCase()] ?? m;
+    })
+    .trim();
+}
+
 /** One product in our shape, whatever field names JosixLog uses. */
 function normalise(p: Record<string, unknown>): JProduct | null {
   const id = p.id ?? p.product_id ?? p.slug;
@@ -143,8 +168,8 @@ function normalise(p: Record<string, unknown>): JProduct | null {
   const stock = num(p.stock_value, p.stock, p.available_stock, p.quantity, p.qty);
   return {
     id: id as string | number,
-    title: String(p.title ?? p.name ?? 'Product'),
-    description: String(p.description ?? p.details ?? ''),
+    title: decodeText(decodeText(String(p.title ?? p.name ?? 'Product'))) || 'Product',
+    description: decodeText(decodeText(String(p.description ?? p.details ?? ''))),
     category_id: Number.isFinite(num(p.category_id)) ? num(p.category_id) : undefined,
     provider_category: typeof p.provider_category === 'string' ? p.provider_category : typeof p.category === 'string' ? p.category : undefined,
     price_cents,
@@ -257,7 +282,7 @@ export async function syncJosix(): Promise<{ ok: true; added: number; updated: n
     seen.add(pid);
     const title = String(p.title ?? 'Product').slice(0, 120);
     const description = String(p.description ?? '').slice(0, 1000);
-    const cost = Math.max(0, Math.round(p.price_cents));
+    const cost = toKobo(p.price_cents, cfg.rate);
     const stock = p.is_active === false || p.is_out_of_stock ? 0 : Math.max(0, Math.floor(Number(p.stock_value ?? 0)));
     const price = cost + markup;
     const theirCat = p.category_id != null ? theirCats.get(p.category_id) : undefined;
