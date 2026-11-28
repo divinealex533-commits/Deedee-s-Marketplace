@@ -5,6 +5,7 @@ import Stars from './Stars';
 import { PlatformBadge, platformStyle } from './PlatformIcon';
 import { naira } from '@/lib/format';
 import CardBuy, { type CardItem } from './CardBuy';
+import SellerTag from './SellerTag';
 
 export type ProductCardData = {
   id: string;
@@ -13,6 +14,8 @@ export type ProductCardData = {
   /** Category customers browse by (Admin → Categories); falls back to the platform */
   category?: string;
   categoryEmoji?: string;
+  /** Seller's name, or empty for the shop's own (Admin) listings */
+  seller?: string | null;
   description: string;
   price: number;
   stock: number;
@@ -56,6 +59,7 @@ export default function ProductCard({ p, href }: { p: ProductCardData; href: str
 
         {/* Body */}
         <div className="-mt-4 flex flex-1 flex-col gap-2.5 px-5 pb-5">
+          <SellerTag seller={p.seller} className="relative self-start" />
           <h3 className="relative text-[17px] font-semibold leading-snug text-white">{p.title}</h3>
           {p.rating && p.rating.count > 0 ? (
             <div className="flex items-center gap-1.5 text-[13px] text-muted">

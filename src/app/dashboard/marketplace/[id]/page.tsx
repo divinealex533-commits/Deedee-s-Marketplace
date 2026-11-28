@@ -8,6 +8,7 @@ import { itemPreview } from '@/lib/image';
 import ListingImage from '@/components/ListingImage';
 import { PlatformBadge } from '@/components/PlatformIcon';
 import BuyPanel from './BuyPanel';
+import SellerTag from '@/components/SellerTag';
 import { expireCheckouts } from '@/lib/checkout';
 import Stars from '@/components/Stars';
 import { reviewAuthor, reviewSourceLabel } from '@/lib/reviews';
@@ -38,7 +39,7 @@ export default async function ListingPage({
 
   const listing = await prisma.listing.findFirst({
     where: { id, active: true },
-    include: { _count: { select: { credentials: { where: { status: 'AVAILABLE' } } } } },
+    include: { _count: { select: { credentials: { where: { status: 'AVAILABLE' } } } }, seller: { select: { name: true } } },
   });
   if (!listing) notFound();
 
@@ -73,7 +74,10 @@ export default async function ListingPage({
         <section className="card min-w-0 flex-[1_1_340px] overflow-hidden">
           <ListingImage id={listing.id} imageAt={listing.imageAt} platform={listing.platform} title={listing.title} className="aspect-[16/10]" />
           <div className="space-y-4 p-6">
-            <PlatformBadge platform={listing.platform} className="!text-sm" />
+            <div className="flex flex-wrap items-center gap-2">
+              <SellerTag seller={listing.seller?.name} />
+              <PlatformBadge platform={listing.platform} className="!text-sm" />
+            </div>
             <h1 className="font-display text-2xl font-bold leading-tight text-white sm:text-3xl">{listing.title}</h1>
             {summary._count._all > 0 && (
               <a href="#reviews" className="flex items-center gap-2 text-sm text-muted hover:text-white">
@@ -96,7 +100,7 @@ export default async function ListingPage({
             <ul className="space-y-2 border-t border-line pt-4 text-sm text-soft">
               <li className="flex items-center gap-2"><Zap className="h-4 w-4 text-accent-text" aria-hidden="true" /> Logins delivered to your dashboard</li>
               <li className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-accent-text" aria-hidden="true" /> Report a problem for a refund to your wallet</li>
-              <li className="flex items-center gap-2"><BadgeCheck className="h-4 w-4 text-accent-text" aria-hidden="true" /> Checked before listing</li>
+              <li className="flex items-center gap-2"><BadgeCheck className="h-4 w-4 text-accent-text" aria-hidden="true" /> {listing.seller ? `Sold by ${listing.seller.name}, protected by DeeDee’s` : 'Sold by DeeDee’s (Admin), checked before listing'}</li>
             </ul>
           </div>
         </section>
