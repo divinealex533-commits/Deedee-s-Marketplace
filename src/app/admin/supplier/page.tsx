@@ -17,6 +17,13 @@ export const maxDuration = 60;
 export default async function SupplierPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q = '' } = await searchParams;
   const cfg = await getJosixConfig();
+  const sampleRow = await prisma.setting.findUnique({ where: { key: 'josix-sample' } });
+  let sample = '';
+  try {
+    sample = sampleRow ? JSON.stringify(JSON.parse(sampleRow.value), null, 2) : '';
+  } catch {
+    sample = '';
+  }
   const priceCheck = await prisma.listing.findMany({
     where: { supplier: SUPPLIER, ...(q ? { title: { contains: q, mode: 'insensitive' as const } } : {}) },
     orderBy: { title: 'asc' },
@@ -109,6 +116,12 @@ export default async function SupplierPage({ searchParams }: { searchParams: Pro
           </div>
           <ActionForm action={syncSupplier} submit="Sync products now" pendingText="Syncing… this can take a minute" />
           <ActionForm action={supplierBalance} submit="Check my JosixLog balance" pendingText="Checking…" buttonClass="btn btn-ghost w-full" />
+          {sample && (
+            <details className="rounded-xl border border-line">
+              <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-accent-text">What JosixLog sent (price check sample)</summary>
+              <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-all border-t border-line p-4 text-[12px] text-soft">{sample}</pre>
+            </details>
+          )}
           <p className="text-[13px] text-muted">
             Keep your JosixLog wallet funded: if it runs out, customer orders fail and are refunded automatically.
             Hide any product you don’t want to sell in the Price check list below, and group them for customers in <Link href="/admin/categories" className="font-medium text-accent-text">Categories</Link>.

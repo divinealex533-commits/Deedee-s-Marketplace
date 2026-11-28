@@ -165,6 +165,8 @@ function normalise(p: Record<string, unknown>): JProduct | null {
   const naira = num(p.price, p.amount, p.selling_price, p.unit_price);
   const price_cents = Number.isFinite(cents) ? cents : Number.isFinite(naira) ? Math.round(naira * 100) : NaN;
   if (!Number.isFinite(price_cents)) return null;
+  // Some sellers on JosixLog price in naira, others in dollars: use the product's own currency when it says
+  const cur = String(p.currency ?? p.currency_code ?? p.price_currency ?? (p.price_cents_currency as string) ?? '').trim().toUpperCase();
   const stock = num(p.stock_value, p.stock, p.available_stock, p.quantity, p.qty);
   return {
     id: id as string | number,
@@ -173,13 +175,14 @@ function normalise(p: Record<string, unknown>): JProduct | null {
     category_id: Number.isFinite(num(p.category_id)) ? num(p.category_id) : undefined,
     provider_category: typeof p.provider_category === 'string' ? p.provider_category : typeof p.category === 'string' ? p.category : undefined,
     price_cents,
+    currency: cur || undefined,
     stock_value: Number.isFinite(stock) ? stock : 0,
     is_out_of_stock: p.is_out_of_stock === true || p.in_stock === false,
     is_active: p.is_active !== false && p.active !== false && p.status !== 'inactive',
   };
 }
 
-type JProduct = { id: number | string; title?: string; description?: string; category_id?: number; provider_category?: string; price_cents?: number; stock_value?: number; is_out_of_stock?: boolean; is_active?: boolean };
+type JProduct = { id: number | string; currency?: string; title?: string; description?: string; category_id?: number; provider_category?: string; price_cents?: number; stock_value?: number; is_out_of_stock?: boolean; is_active?: boolean };
 
 /** Platform icon for an imported product, guessed from its title or category. */
 function guessPlatform(...texts: (string | undefined)[]) {
@@ -215,6 +218,7 @@ export async function syncJosix(): Promise<{ ok: true; added: number; updated: n
   // Page through the catalogue. JosixLog may page by cursor, by page number, or with a "next" link,
   // so we follow whichever it gives and stop when a page brings nothing new.
   const seenIds = new Set<string>();
+  const samples: Record<string, unknown>[] = [];
   let pageNo = 1;
   for (let i = 0; i < 60; i++) {
     const q = cursor
@@ -232,6 +236,11 @@ export async function syncJosix(): Promise<{ ok: true; added: number; updated: n
     const list = asList(r.body);
     let fresh = 0;
     for (const raw of list) {
+      // Keep a few raw products so the admin can see exactly which price fields JosixLog sends
+      const t = String(raw.title ?? raw.name ?? '');
+      if (samples.length < 8 && (samples.length < 2 || /proton|google voice|chatgpt|aged 2013/i.test(t))) {
+        samples.push(Object.fromEntries(Object.entries(raw).filter(([k]) => !/desc|detail|image|html|body/i.test(k)).map(([k, v]) => [k, typeof v === 'string' ? v.slice(0, 80) : v])));
+      }
       const p = normalise(raw);
       if (!p || seenIds.has(String(p.id))) continue;
       seenIds.add(String(p.id));
@@ -282,7 +291,8 @@ export async function syncJosix(): Promise<{ ok: true; added: number; updated: n
     seen.add(pid);
     const title = String(p.title ?? 'Product').slice(0, 120);
     const description = String(p.description ?? '').slice(0, 1000);
-    const cost = toKobo(p.price_cents, cfg.rate);
+    // NGN prices are already kobo; anything else (USD or not stated) uses the rate
+    const cost = p.currency === 'NGN' || p.currency === '₦' ? Math.max(0, Math.round(p.price_cents)) : toKobo(p.price_cents, cfg.rate);
     const stock = p.is_active === false || p.is_out_of_stock ? 0 : Math.max(0, Math.floor(Number(p.stock_value ?? 0)));
     const price = cost + markup;
     const theirCat = p.category_id != null ? theirCats.get(p.category_id) : undefined;
@@ -314,6 +324,8 @@ export async function syncJosix(): Promise<{ ok: true; added: number; updated: n
     }
   }
   if (creates.length) await prisma.listing.createMany({ data: creates, skipDuplicates: true });
+  const sampleValue = JSON.stringify(samples).slice(0, 20000);
+  await prisma.setting.upsert({ where: { key: 'josix-sample' }, create: { key: 'josix-sample', value: sampleValue }, update: { value: sampleValue } });
   for (let i = 0; i < updates.length; i += 100) await prisma.$transaction(updates.slice(i, i + 100));
 
   await saveJosixConfig({ ...cfg, lastSync: new Date().toISOString(), lastSyncNote: `${products.length} products · ${added} new · ${updated} updated${blocked ? ` · ${blocked} blocked` : ''}` });
