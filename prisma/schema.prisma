@@ -174,7 +174,7 @@ model Listing {
   supplierOrders    SupplierOrder[]
   createdAt   DateTime     @default(now())
 
-  @@unique([supplier, supplierProductId])
+  @@index([supplier, supplierProductId])
   @@index([sellerId])
   @@index([categoryId])
 }
