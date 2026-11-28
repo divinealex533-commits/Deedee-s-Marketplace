@@ -13,7 +13,7 @@ export const SUPPLIER = 'josix';
 const BASE = 'https://josixlog.com/api/v1';
 
 /** Product words we refuse to import (stolen accounts, scam/fraud tools, non-consensual imagery). */
-const BLOCKED = /hack(ed)?\b|stolen|cracked|carding|\bcvv\b|fullz|bank ?logs?|fake (bank|balance|alert)|flip(ping)? (bank|money)|undress|nudif|cloth(es)? remov|deep ?nude|spoof|phish|keylog|\bcc dump|sim swap/i;
+const BLOCKED = /hack(ed)?\b|stolen|cracked|carding|\bcvv\b|fullz|bank ?logs?|fake (bank|balance|alert)|flip(ping)? (bank|money)|undress|nudif|cloth(es)? remov|deep ?nude|spoof|phish|keylog|\bcc dump|sim swap|brut(e|es|ed|ing)\b|stealer|combo ?list/i;
 
 export type JosixConfig = { apiKey: string; markup: number; rate: number; webhookSecret: string; enabled: boolean; lastSync: string | null; lastSyncNote: string };
 const DEFAULTS: JosixConfig = { apiKey: '', markup: 3000, rate: 24, webhookSecret: '', enabled: false, lastSync: null, lastSyncNote: '' };
