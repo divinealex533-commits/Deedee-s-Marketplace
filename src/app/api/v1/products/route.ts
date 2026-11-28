@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
   const base = SITE_URL;
 
   const listings = await prisma.listing.findMany({
-    where: { active: true, ...(platform ? { platform } : {}) },
+    where: { active: true, supplier: null, ...(platform ? { platform } : {}) },
     include: { _count: { select: { credentials: { where: { status: 'AVAILABLE' } } } } },
     orderBy: { createdAt: 'desc' },
   });

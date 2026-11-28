@@ -7,6 +7,8 @@ import { rateLimit } from '@/lib/ratelimit';
 import { imageType } from '@/lib/image';
 import { approveCheckout, attachReceipt, cancelCheckout, payCheckoutWithWallet, rejectCheckout, startCheckout } from '@/lib/checkout';
 import type { FormState } from './types';
+import { prisma } from '@/lib/db';
+import { buyFromSupplier } from '@/lib/josix';
 
 /** "Checkout" button: reserve the items and open the checkout page. */
 export async function beginCheckout(fd: FormData) {
@@ -15,6 +17,15 @@ export async function beginCheckout(fd: FormData) {
   const back = `/dashboard/marketplace/${listingId}`;
   if (user.role === 'ADMIN') redirect(`${back}?error=admin`);
   if (!rateLimit(`checkout:${user.id}`, 15, 60 * 1000)) redirect(`${back}?error=slow`);
+
+  // Supplier products (JosixLog) are paid from the wallet and bought from the supplier straight away
+  const sup = await prisma.listing.findUnique({ where: { id: listingId }, select: { supplier: true } });
+  if (sup?.supplier) {
+    const r = await buyFromSupplier(user.id, listingId, Number(fd.get('qty')) || 1);
+    revalidatePath('/dashboard', 'layout');
+    if (!r.ok) redirect(`${back}?error=${r.error === 'invalid' ? 'stock' : r.error}`);
+    redirect(r.delivered ? `/dashboard?bought=1` : `/dashboard/orders?processing=1`);
+  }
 
   const result = await startCheckout({
     userId: user.id,

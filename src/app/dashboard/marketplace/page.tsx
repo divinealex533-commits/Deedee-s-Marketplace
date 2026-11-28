@@ -33,7 +33,8 @@ export default async function MarketplacePage({
   ]);
   const ratings = await ratingsByListing(listings.map((l) => l.id));
   // In-stock listings first
-  listings.sort((a, b) => Number(b._count.credentials > 0) - Number(a._count.credentials > 0));
+  const inStock = (l: (typeof listings)[number]) => (l.supplier ? l.supplierStock : l._count.credentials) > 0;
+  listings.sort((a, b) => Number(inStock(b)) - Number(inStock(a)));
 
   return (
     <>
@@ -54,7 +55,7 @@ export default async function MarketplacePage({
         initialPlatform={category ?? platform ?? ''}
         initialQuery={q ?? ''}
         emptyText="No listings match that right now. Try another word or category, or message support."
-        cards={listings.map((l) => ({ id: l.id, title: l.title, platform: l.platform, category: l.category?.name, categoryEmoji: l.category?.emoji, seller: l.seller?.name ?? null, description: l.description, price: l.price, stock: l._count.credentials, imageAt: l.imageAt, rating: ratings[l.id], showLogin: l.showLogin, items: l.credentials.map((c, i) => ({ id: c.id, ...itemPreview(c.previewUrl, i + 1) })) }))}
+        cards={listings.map((l) => ({ id: l.id, title: l.title, platform: l.platform, category: l.category?.name, categoryEmoji: l.category?.emoji, seller: l.seller?.name ?? null, description: l.description, price: l.price, stock: l.supplier ? l.supplierStock : l._count.credentials, walletOnly: Boolean(l.supplier), imageAt: l.imageAt, rating: ratings[l.id], showLogin: l.showLogin, items: l.credentials.map((c, i) => ({ id: c.id, ...itemPreview(c.previewUrl, i + 1) })) }))}
       />
     </>
   );

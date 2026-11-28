@@ -16,6 +16,8 @@ export type ProductCardData = {
   categoryEmoji?: string;
   /** Seller's name, or empty for the shop's own (Admin) listings */
   seller?: string | null;
+  /** Supplier product: wallet-only, delivered automatically */
+  walletOnly?: boolean;
   description: string;
   price: number;
   stock: number;
@@ -86,7 +88,7 @@ export default function ProductCard({ p, href }: { p: ProductCardData; href: str
               </span>
             </div>
           ) : (
-            <CardBuy id={p.id} title={p.title} platform={p.platform} price={p.price} stock={p.stock} items={p.items ?? []} />
+            <CardBuy id={p.id} title={p.title} platform={p.platform} price={p.price} stock={p.stock} items={p.items ?? []} walletOnly={p.walletOnly} />
           )}
         </div>
       </div>

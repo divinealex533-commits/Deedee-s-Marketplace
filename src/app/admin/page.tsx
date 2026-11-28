@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import type { LucideIcon } from 'lucide-react';
 import {
-  AlertTriangle, ArrowRight, Banknote, CheckCircle2, CreditCard, Eye, FolderTree, KeyRound, Megaphone, Package, Plus,
-  Settings, ShoppingBag, Store, TrendingUp, Users,
+  AlertTriangle, ArrowRight, Banknote, CheckCircle2, CreditCard, Eye, FolderTree, KeyRound, Package, Plus,
+  Settings, ShoppingBag, Store, TrendingUp, Truck, Users,
 } from 'lucide-react';
 import { prisma } from '@/lib/db';
 import { initials, lagosDay, naira, startOfLagosDay, timeAgo } from '@/lib/format';
@@ -39,7 +39,7 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
   const [
     totalUsers, newToday, visitorsToday, onlineNow, ordersToday, salesToday, salesYesterday, salesAll, inStock, disputes,
     weekUsers, weekOrders, recentUsers, recentOrders, listings, pendingDeposits, pendingPayments,
-    sellerPlans, sellerEarnings, withdrawals,
+    sellerPlans, sellerEarnings, withdrawals, supplierOpen,
   ] = await Promise.all([
     prisma.user.count({ where: { role: 'USER' } }),
     prisma.user.count({ where: { role: 'USER', createdAt: { gte: today } } }),
@@ -61,6 +61,7 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
     prisma.sellerSubscription.count({ where: { status: 'PENDING' } }),
     prisma.sellerEarning.count({ where: { status: 'PENDING' } }),
     prisma.withdrawal.count({ where: { status: 'PENDING' } }),
+    prisma.supplierOrder.count({ where: { status: { in: ['PENDING', 'AWAITING_LOGINS'] } } }),
   ]);
 
   // Last 7 days (Lagos time): sales and new users per day
@@ -93,6 +94,7 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
     { href: '/admin/orders?status=DISPUTED', icon: AlertTriangle, count: disputes, label: 'Problem reports', sub: disputes ? 'Refund or resolve' : 'No reports', tone: 'text-danger bg-[#3A1520]' },
     { href: '/admin/sellers', icon: Store, count: sellerTasks, label: 'Seller requests', sub: sellerTasks ? [sellerPlans && `${sellerPlans} plan`, sellerEarnings && `${sellerEarnings} sale`, withdrawals && `${withdrawals} payout`].filter(Boolean).join(' · ') : 'Nothing waiting', tone: 'text-success bg-[#0F3B2C]' },
   ];
+  if (supplierOpen > 0) tasks.push({ href: '/admin/supplier', icon: Truck, count: supplierOpen, label: 'Supplier orders', sub: 'Waiting for JosixLog delivery', tone: 'text-[#7DB8FF] bg-[#10294A]' });
   const openTasks = tasks.reduce((a, t) => a + t.count, 0);
 
   const shortcuts: { href: string; icon: LucideIcon; label: string }[] = [
@@ -100,7 +102,7 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
     { href: '/admin/categories', icon: FolderTree, label: 'Categories' },
     { href: '/admin/users', icon: Users, label: 'Users' },
     { href: '/admin/orders', icon: Package, label: 'Orders' },
-    { href: '/admin/settings', icon: Megaphone, label: 'Announce' },
+    { href: '/admin/supplier', icon: Truck, label: 'Supplier' },
     { href: '/admin/settings', icon: Settings, label: 'Settings' },
   ];
 

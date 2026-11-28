@@ -16,7 +16,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const { id } = await params;
   const l = await prisma.listing.findFirst({
-    where: { id, active: true },
+    where: { id, active: true, supplier: null },
     include: { _count: { select: { credentials: { where: { status: 'AVAILABLE' } } } } },
   });
   if (!l) return fail(404, 'product_not_found', 'No active product with that id.');

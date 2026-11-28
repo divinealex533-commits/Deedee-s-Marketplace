@@ -1,0 +1,353 @@
+import crypto from 'node:crypto';
+import type { Prisma } from '@prisma/client';
+import { prisma } from './db';
+import { decrypt, encrypt, encryptSecret } from './crypto';
+
+/**
+ * JosixLog supplier (https://josixlog.com/api/v1).
+ * Their products are imported as listings priced at their price + our markup.
+ * Customers pay from their wallet; we buy from JosixLog and deliver the logins.
+ */
+export const SUPPLIER = 'josix';
+const BASE = 'https://josixlog.com/api/v1';
+
+export type JosixConfig = { apiKey: string; markup: number; webhookSecret: string; enabled: boolean; lastSync: string | null; lastSyncNote: string };
+const DEFAULTS: JosixConfig = { apiKey: '', markup: 3000, webhookSecret: '', enabled: false, lastSync: null, lastSyncNote: '' };
+
+export async function getJosixConfig(): Promise<JosixConfig> {
+  try {
+    const row = await prisma.setting.findUnique({ where: { key: 'josix' } });
+    if (!row) return DEFAULTS;
+    const v = { ...DEFAULTS, ...JSON.parse(row.value) } as JosixConfig & { apiKeyEnc?: string; webhookSecretEnc?: string };
+    return {
+      ...v,
+      apiKey: v.apiKeyEnc ? safeDecrypt(v.apiKeyEnc) : '',
+      webhookSecret: v.webhookSecretEnc ? safeDecrypt(v.webhookSecretEnc) : '',
+    };
+  } catch {
+    return DEFAULTS;
+  }
+}
+
+function safeDecrypt(s: string) {
+  try {
+    return decrypt(s);
+  } catch {
+    return '';
+  }
+}
+
+/** Keys are stored encrypted, never in plain text. */
+export async function saveJosixConfig(c: JosixConfig) {
+  const { apiKey, webhookSecret, ...rest } = c;
+  const value = JSON.stringify({ ...rest, apiKeyEnc: apiKey ? encrypt(apiKey) : '', webhookSecretEnc: webhookSecret ? encrypt(webhookSecret) : '' });
+  await prisma.setting.upsert({ where: { key: 'josix' }, create: { key: 'josix', value }, update: { value } });
+}
+
+type ApiResult = { ok: boolean; status: number; body: Record<string, unknown> | null; network?: boolean };
+
+async function call(apiKey: string, method: 'GET' | 'POST', path: string, body?: unknown, idempotencyKey?: string): Promise<ApiResult> {
+  try {
+    const res = await fetch(`${BASE}${path}`, {
+      method,
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(20000),
+      cache: 'no-store',
+    });
+    const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    return { ok: res.ok, status: res.status, body: json };
+  } catch {
+    return { ok: false, status: 0, body: null, network: true };
+  }
+}
+
+const msg = (r: ApiResult) => String(r.body?.message ?? (r.network ? 'Could not reach JosixLog.' : `JosixLog error ${r.status}`));
+
+/** Supplier wallet balance in kobo, or an error message. */
+export async function josixBalance(apiKey: string): Promise<{ ok: true; kobo: number } | { ok: false; error: string }> {
+  const r = await call(apiKey, 'GET', '/wallet');
+  if (!r.ok) return { ok: false, error: msg(r) };
+  const d = (r.body?.data ?? {}) as { balance_cents?: number; balance?: number };
+  const kobo = typeof d.balance_cents === 'number' ? d.balance_cents : Math.round(Number(d.balance ?? 0) * 100);
+  return { ok: true, kobo };
+}
+
+type JProduct = { id: number | string; title?: string; description?: string; category_id?: number; provider_category?: string; price_cents?: number; stock_value?: number; is_out_of_stock?: boolean; is_active?: boolean };
+
+/** Platform icon for an imported product, guessed from its title or category. */
+function guessPlatform(...texts: (string | undefined)[]) {
+  const hay = texts.filter(Boolean).join(' ').toLowerCase();
+  const rules: [RegExp, string][] = [
+    [/insta/, 'Instagram'], [/tik ?tok/, 'TikTok'], [/face ?book|\bfb\b/, 'Facebook'], [/twitter|\bx\b/, 'X (Twitter)'],
+    [/you ?tube/, 'YouTube'], [/snap/, 'Snapchat'], [/telegram/, 'Telegram'], [/whats ?app/, 'WhatsApp'], [/discord/, 'Discord'],
+    [/threads/, 'Threads'], [/reddit/, 'Reddit'], [/pinterest/, 'Pinterest'], [/twitch/, 'Twitch'], [/netflix/, 'Netflix'],
+    [/spotify/, 'Spotify'], [/google ?voice/, 'Google Voice'], [/gmail/, 'Gmail'], [/text ?now/, 'TextNow'], [/text ?plus/, 'TextPlus'],
+    [/linked ?in/, 'LinkedIn'], [/hotmail|outlook/, 'Hotmail'], [/vpn/, 'VPN'],
+  ];
+  return rules.find(([re]) => re.test(hay))?.[1] ?? 'Other';
+}
+
+/**
+ * Imports / refreshes every JosixLog product as a listing.
+ * New products are added visible; products you hid stay hidden; price = their price + markup.
+ */
+export async function syncJosix(): Promise<{ ok: true; added: number; updated: number; total: number } | { ok: false; error: string }> {
+  const cfg = await getJosixConfig();
+  if (!cfg.apiKey) return { ok: false, error: 'Add your JosixLog API key first.' };
+
+  // Their category names, to match your categories (Admin → Categories) by name
+  const catRes = await call(cfg.apiKey, 'GET', '/categories');
+  const theirCats = new Map<number, string>();
+  if (catRes.ok) for (const c of ((catRes.body?.data ?? []) as { id: number; name: string }[])) theirCats.set(c.id, c.name);
+  const ourCats = await prisma.category.findMany({ select: { id: true, name: true } });
+  const catByName = new Map(ourCats.map((c) => [c.name.toLowerCase(), c.id]));
+
+  const products: JProduct[] = [];
+  let cursor = '';
+  for (let page = 0; page < 30; page++) {
+    const r = await call(cfg.apiKey, 'GET', `/products?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
+    if (!r.ok) return { ok: false, error: msg(r) };
+    products.push(...((r.body?.data ?? []) as JProduct[]));
+    const next = r.body?.next_cursor as string | null | undefined;
+    if (!r.body?.has_more || !next) break;
+    cursor = next;
+  }
+
+  const existing = await prisma.listing.findMany({
+    where: { supplier: SUPPLIER },
+    select: { id: true, supplierProductId: true, title: true, description: true, price: true, supplierCost: true, supplierStock: true },
+  });
+  const byPid = new Map(existing.map((l) => [l.supplierProductId, l]));
+  const seen = new Set<string>();
+  const markup = Math.round(cfg.markup * 100);
+  let added = 0;
+  let updated = 0;
+  const creates: Prisma.ListingCreateManyInput[] = [];
+  const updates: Prisma.PrismaPromise<unknown>[] = [];
+
+  for (const p of products) {
+    if (p.id == null || typeof p.price_cents !== 'number') continue;
+    const pid = String(p.id);
+    seen.add(pid);
+    const title = String(p.title ?? 'Product').slice(0, 120);
+    const description = String(p.description ?? '').slice(0, 1000);
+    const cost = Math.max(0, Math.round(p.price_cents));
+    const stock = p.is_active === false || p.is_out_of_stock ? 0 : Math.max(0, Math.floor(Number(p.stock_value ?? 0)));
+    const price = cost + markup;
+    const theirCat = p.category_id != null ? theirCats.get(p.category_id) : undefined;
+    const old = byPid.get(pid);
+    if (!old) {
+      creates.push({
+        supplier: SUPPLIER,
+        supplierProductId: pid,
+        supplierCost: cost,
+        supplierStock: stock,
+        title,
+        description,
+        price,
+        platform: guessPlatform(title, theirCat, p.provider_category),
+        categoryId: theirCat ? catByName.get(theirCat.toLowerCase()) ?? null : null,
+        active: true,
+      });
+      added++;
+    } else if (old.title !== title || old.description !== description || old.price !== price || old.supplierCost !== cost || old.supplierStock !== stock) {
+      updates.push(prisma.listing.update({ where: { id: old.id }, data: { title, description, price, supplierCost: cost, supplierStock: stock } }));
+      updated++;
+    }
+  }
+  // Products JosixLog no longer lists: show as sold out
+  for (const l of existing) {
+    if (!seen.has(l.supplierProductId ?? '') && l.supplierStock !== 0) {
+      updates.push(prisma.listing.update({ where: { id: l.id }, data: { supplierStock: 0 } }));
+      updated++;
+    }
+  }
+  if (creates.length) await prisma.listing.createMany({ data: creates, skipDuplicates: true });
+  for (let i = 0; i < updates.length; i += 100) await prisma.$transaction(updates.slice(i, i + 100));
+
+  await saveJosixConfig({ ...cfg, lastSync: new Date().toISOString(), lastSyncNote: `${products.length} products · ${added} new · ${updated} updated` });
+  return { ok: true, added, updated, total: products.length };
+}
+
+// ── Delivery ─────────────────────────────────────────
+
+/** Pulls login lines ("user:pass") out of whatever shape the supplier returns. */
+export function extractLogins(body: unknown): string[] {
+  const out: string[] = [];
+  const KEYS = ['accounts', 'credentials', 'logs', 'items', 'details', 'delivery', 'delivered', 'data', 'order', 'logins', 'content'];
+  const visit = (v: unknown, depth: number) => {
+    if (depth > 4 || v == null) return;
+    if (typeof v === 'string') {
+      for (const line of v.split(/\r?\n/)) if (/\S+[:|]\S+/.test(line.trim())) out.push(line.trim());
+      return;
+    }
+    if (Array.isArray(v)) {
+      for (const x of v) visit(x, depth + 1);
+      return;
+    }
+    if (typeof v === 'object') {
+      const o = v as Record<string, unknown>;
+      const login = o.login ?? o.username ?? o.email ?? o.user;
+      const password = o.password ?? o.pass;
+      if (typeof login === 'string' && typeof password === 'string') {
+        const extra = [o.two_fa, o['2fa'], o.recovery_email, o.cookies, o.notes].filter((x) => typeof x === 'string' && x).join(' | ');
+        out.push(`${login}:${password}${extra ? `:${extra}` : ''}`);
+        return;
+      }
+      for (const k of KEYS) if (k in o) visit(o[k], depth + 1);
+    }
+  };
+  visit(body, 0);
+  return [...new Set(out)];
+}
+
+/** Turns login lines into delivered orders the customer sees in My orders. */
+export async function deliverSupplierOrder(soId: string, lines: string[]): Promise<{ ok: true; delivered: number } | { ok: false; error: string }> {
+  const so = await prisma.supplierOrder.findUnique({ where: { id: soId } });
+  if (!so) return { ok: false, error: 'Order not found.' };
+  if (so.status === 'DELIVERED' || so.status === 'REFUNDED') return { ok: false, error: 'This order is already finished.' };
+  const clean = lines.map((l) => l.trim()).filter(Boolean).slice(0, so.quantity);
+  if (!clean.length) return { ok: false, error: 'No logins found. Paste one per line, like login:password.' };
+
+  try {
+  await prisma.$transaction(async (tx) => {
+    const claim = await tx.supplierOrder.updateMany({ where: { id: soId, status: { in: ['PENDING', 'AWAITING_LOGINS'] } }, data: { status: 'DELIVERED' } });
+    if (claim.count !== 1) throw new Error('This order was just finished.');
+    for (const line of clean) {
+      const sep = line.includes('|') ? '|' : line.includes('\t') ? '\t' : ':';
+      const [login, password = '', ...rest] = line.split(sep);
+      const cred = await tx.credential.create({
+        data: { listingId: so.listingId, login: (login ?? line).trim().slice(0, 300), status: 'SOLD', secretEnc: encryptSecret({ password: password.trim(), notes: rest.join(sep).trim().slice(0, 2000) }) },
+      });
+      await tx.order.create({ data: { userId: so.userId, listingId: so.listingId, credentialId: cred.id, amount: so.unitPrice } });
+    }
+    // Fewer logins than bought: refund the rest
+    const missing = so.quantity - clean.length;
+    if (missing > 0) {
+      const back = missing * so.unitPrice;
+      await tx.user.update({ where: { id: so.userId }, data: { balance: { increment: back } } });
+      await tx.transaction.create({ data: { userId: so.userId, type: 'REFUND', amount: back, description: `Refund: ${missing} item${missing === 1 ? '' : 's'} not delivered` } });
+      await tx.supplierOrder.update({ where: { id: soId }, data: { note: `${missing} refunded (not delivered)` } });
+    }
+  });
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : 'Could not deliver.' };
+  }
+  return { ok: true, delivered: clean.length };
+}
+
+export async function refundSupplierOrder(soId: string, reason: string) {
+  return prisma.$transaction(async (tx) => {
+    const so = await tx.supplierOrder.findUnique({ where: { id: soId }, include: { listing: { select: { title: true } } } });
+    if (!so) return false;
+    const claim = await tx.supplierOrder.updateMany({ where: { id: soId, status: { in: ['PENDING', 'AWAITING_LOGINS'] } }, data: { status: 'REFUNDED', note: reason.slice(0, 300) } });
+    if (claim.count !== 1) return false;
+    const amount = so.unitPrice * so.quantity;
+    await tx.user.update({ where: { id: so.userId }, data: { balance: { increment: amount } } });
+    await tx.transaction.create({ data: { userId: so.userId, type: 'REFUND', amount, description: `Refund: ${so.listing.title}` } });
+    return true;
+  });
+}
+
+/** Asks JosixLog about an order and delivers it if the logins are available. */
+export async function checkSupplierOrder(soId: string): Promise<string> {
+  const [cfg, so] = await Promise.all([getJosixConfig(), prisma.supplierOrder.findUnique({ where: { id: soId } })]);
+  if (!so || !so.supplierOrderId) return 'No JosixLog order number yet.';
+  if (so.status !== 'PENDING' && so.status !== 'AWAITING_LOGINS') return 'Already finished.';
+  const r = await call(cfg.apiKey, 'GET', `/orders/${encodeURIComponent(so.supplierOrderId)}`);
+  const body = r.ok ? r.body : null;
+  const status = String((body?.data as Record<string, unknown> | undefined)?.status ?? body?.status ?? '');
+  if (status === 'failed') {
+    await refundSupplierOrder(so.id, 'JosixLog could not fulfil the order');
+    return 'JosixLog says the order failed. The customer was refunded.';
+  }
+  const logins = body ? extractLogins(body) : [];
+  if (logins.length) {
+    const d = await deliverSupplierOrder(so.id, logins);
+    return d.ok ? `Delivered ${d.delivered} login${d.delivered === 1 ? '' : 's'} to the customer.` : d.error;
+  }
+  if (status === 'completed') {
+    await prisma.supplierOrder.update({ where: { id: so.id }, data: { status: 'AWAITING_LOGINS' } });
+    return 'JosixLog finished the order but didn’t send the logins through the API. Copy them from your JosixLog dashboard and paste them here.';
+  }
+  return 'Still processing at JosixLog. Check again in a minute.';
+}
+
+// ── Buying ───────────────────────────────────────────
+
+export type SupplierBuyResult = { ok: true; id: string; delivered: boolean } | { ok: false; error: 'funds' | 'stock' | 'gone' | 'invalid' | 'supplier' };
+
+/** Customer buys a supplier product: wallet is charged, we order from JosixLog, logins are delivered (or refunded on failure). */
+export async function buyFromSupplier(userId: string, listingId: string, quantity: number): Promise<SupplierBuyResult> {
+  const qty = Math.floor(quantity);
+  if (!Number.isFinite(qty) || qty < 1 || qty > 50) return { ok: false, error: 'invalid' };
+  const cfg = await getJosixConfig();
+  if (!cfg.apiKey || !cfg.enabled) return { ok: false, error: 'gone' };
+  const listing = await prisma.listing.findFirst({ where: { id: listingId, active: true, supplier: SUPPLIER } });
+  if (!listing || !listing.supplierProductId) return { ok: false, error: 'gone' };
+  if (listing.supplierStock < qty) return { ok: false, error: 'stock' };
+
+  const total = listing.price * qty;
+  // 1. Charge the wallet and record the order (one transaction)
+  const so = await prisma.$transaction(async (tx) => {
+    const debit = await tx.user.updateMany({ where: { id: userId, balance: { gte: total } }, data: { balance: { decrement: total } } });
+    if (debit.count !== 1) return null;
+    await tx.transaction.create({ data: { userId, type: 'PURCHASE', amount: -total, description: `Bought ${qty} × ${listing.title}` } });
+    return tx.supplierOrder.create({
+      data: { userId, listingId, supplier: SUPPLIER, quantity: qty, unitPrice: listing.price, unitCost: listing.supplierCost ?? 0 },
+    });
+  });
+  if (!so) return { ok: false, error: 'funds' };
+
+  // 2. Order from JosixLog (the idempotency key stops double orders if this is ever retried)
+  const r = await call(cfg.apiKey, 'POST', '/orders', { product_id: Number(listing.supplierProductId) || listing.supplierProductId, quantity: qty, metadata: { ref: so.id } }, so.id);
+  if (!r.ok && !r.network && r.status < 500) {
+    // JosixLog refused (out of stock, low balance…): give the customer their money back straight away
+    await refundSupplierOrder(so.id, `JosixLog: ${msg(r)}`);
+    if (/stock/i.test(msg(r))) await prisma.listing.update({ where: { id: listingId }, data: { supplierStock: 0 } });
+    return { ok: false, error: /stock/i.test(msg(r)) ? 'stock' : 'supplier' };
+  }
+  if (!r.ok) {
+    // Unknown result (timeout / their server error): keep it pending for the admin to check
+    await prisma.supplierOrder.update({ where: { id: so.id }, data: { note: 'No reply from JosixLog. Check it in Admin → Supplier.' } });
+    return { ok: true, id: so.id, delivered: false };
+  }
+
+  const data = (r.body?.data ?? r.body ?? {}) as Record<string, unknown>;
+  const supplierOrderId = String(data.id ?? r.body?.id ?? '');
+  await prisma.supplierOrder.update({ where: { id: so.id }, data: { supplierOrderId: supplierOrderId || null } });
+  await prisma.listing.update({ where: { id: listingId }, data: { supplierStock: { decrement: Math.min(qty, listing.supplierStock) } } });
+
+  const logins = extractLogins(r.body);
+  if (logins.length) {
+    await deliverSupplierOrder(so.id, logins);
+    return { ok: true, id: so.id, delivered: true };
+  }
+  // Not delivered in the reply: check once more after a short wait
+  await new Promise((res) => setTimeout(res, 2500));
+  await checkSupplierOrder(so.id).catch(() => '');
+  const after = await prisma.supplierOrder.findUnique({ where: { id: so.id }, select: { status: true } });
+  return { ok: true, id: so.id, delivered: after?.status === 'DELIVERED' };
+}
+
+/** Checks a webhook really came from JosixLog (HMAC-SHA256 of the raw body). */
+export function validJosixSignature(raw: string, signature: string, secret: string) {
+  if (!secret || !signature) return false;
+  const expected = crypto.createHmac('sha256', secret).update(raw).digest('hex');
+  const a = Buffer.from(expected);
+  const b = Buffer.from(signature.trim().toLowerCase());
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+/** Pending supplier orders: ask JosixLog again (used by the daily job and the admin page). */
+export async function checkPendingSupplierOrders(limit = 20) {
+  const pending = await prisma.supplierOrder.findMany({ where: { status: 'PENDING', supplierOrderId: { not: null } }, orderBy: { createdAt: 'asc' }, take: limit, select: { id: true } });
+  for (const p of pending) await checkSupplierOrder(p.id).catch(() => '');
+  return pending.length;
+}

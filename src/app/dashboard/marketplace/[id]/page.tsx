@@ -21,6 +21,7 @@ const ERRORS: Record<string, string> = {
   slow: 'You’re going a little fast. Wait a moment and try again.',
   admin: 'You’re logged in as the admin. Admin accounts can’t buy products: use a normal customer account to test buying.',
   too_many: 'You already have 3 unpaid checkouts. Finish or cancel one in My orders first.',
+  supplier: 'We couldn’t complete that order right now. Your money is back in your wallet. Please try again later or message support.',
 };
 
 const SHOW = 200; // most items listed for picking; quantity buying still works beyond this
@@ -43,13 +44,13 @@ export default async function ListingPage({
   });
   if (!listing) notFound();
 
-  const items = await prisma.credential.findMany({
+  const items: { id: string; previewUrl: string | null }[] = listing.supplier ? [] : await prisma.credential.findMany({
     where: { listingId: id, status: 'AVAILABLE' },
     orderBy: { createdAt: 'asc' },
     take: SHOW,
     select: { id: true, previewUrl: true },
   });
-  const stock = listing._count.credentials;
+  const stock = listing.supplier ? listing.supplierStock : listing._count.credentials;
   const [reviews, summary] = await Promise.all([
     prisma.review.findMany({
       where: { listingId: id, hidden: false },
@@ -109,7 +110,9 @@ export default async function ListingPage({
         <section aria-labelledby="buy" className="card min-w-0 flex-[1_1_380px] p-6">
           <h2 id="buy" className="text-lg font-semibold text-white">Choose what you want</h2>
           <p className="mt-1 text-sm text-muted">
-            {listing.showLogin
+            {listing.supplier
+              ? 'Choose how many you want. Paid from your wallet and delivered automatically.'
+              : listing.showLogin
               ? 'Tick the exact ones you want, or just set a quantity.'
               : 'Previews are partly hidden until you buy. Tick specific ones, or just set a quantity.'}
           </p>
@@ -123,6 +126,7 @@ export default async function ListingPage({
             stock={stock}
             showLogin={listing.showLogin}
             items={items.map((c, i) => ({ id: c.id, ...itemPreview(c.previewUrl, i + 1) }))}
+            walletOnly={Boolean(listing.supplier)}
           />
           )}
         </section>

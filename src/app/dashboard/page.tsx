@@ -42,8 +42,8 @@ export default async function DashboardPage({
     prisma.transaction.findMany({ where: { userId: user.id, status: 'SUCCESS' }, orderBy: { createdAt: 'desc' }, take: 6 }),
     prisma.transaction.count({ where: { userId: user.id, type: 'FUNDING', status: 'SUCCESS' } }),
     prisma.listing.findMany({
-      where: { active: true, credentials: { some: { status: 'AVAILABLE' } } },
-      select: { platform: true, category: { select: { name: true, emoji: true, order: true } }, _count: { select: { credentials: { where: { status: 'AVAILABLE' } } } } },
+      where: { active: true, OR: [{ credentials: { some: { status: 'AVAILABLE' } } }, { supplierStock: { gt: 0 } }] },
+      select: { platform: true, supplierStock: true, category: { select: { name: true, emoji: true, order: true } }, _count: { select: { credentials: { where: { status: 'AVAILABLE' } } } } },
     }),
   ]);
 
@@ -59,7 +59,7 @@ export default async function DashboardPage({
   for (const l of stockRows) {
     const name = l.category?.name ?? l.platform;
     const c = cats.get(name) ?? { name, emoji: l.category?.emoji ?? '', order: l.category?.order ?? 1000, stock: 0 };
-    c.stock += l._count.credentials;
+    c.stock += l._count.credentials + l.supplierStock;
     cats.set(name, c);
   }
   const categories = [...cats.values()].sort((a, b) => a.order - b.order || b.stock - a.stock).slice(0, 8);

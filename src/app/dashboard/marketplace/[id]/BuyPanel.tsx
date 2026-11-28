@@ -17,6 +17,7 @@ export default function BuyPanel({
   stock,
   showLogin,
   items,
+  walletOnly = false,
 }: {
   listingId: string;
   price: number;
@@ -24,6 +25,8 @@ export default function BuyPanel({
   stock: number;
   showLogin: boolean;
   items: { id: string; preview: string; url: string | null; copy: boolean }[];
+  /** Supplier products: paid from the wallet, delivered right away */
+  walletOnly?: boolean;
 }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [qty, setQty] = useState(1);
@@ -148,10 +151,25 @@ export default function BuyPanel({
         </div>
       </div>
 
-      <SubmitButton className="btn btn-primary w-full py-4 text-base shadow-lg shadow-accent/30" pendingText="Reserving your items…">
-        Checkout · {naira(total)}
-      </SubmitButton>
-      <p className="text-center text-[13px] text-muted">Pay by bank transfer or from your wallet on the next step. Items are held for you for 60 minutes.</p>
+      {walletOnly ? (
+        <>
+          {balance < total ? (
+            <Link href="/dashboard/wallet" className="btn btn-primary w-full py-4 text-base">Fund wallet to buy · {naira(total - balance)} more</Link>
+          ) : (
+            <SubmitButton className="btn btn-primary w-full py-4 text-base shadow-lg shadow-accent/30" pendingText="Buying… please wait">
+              Buy from wallet · {naira(total)}
+            </SubmitButton>
+          )}
+          <p className="text-center text-[13px] text-muted">Paid from your wallet and delivered to My orders, usually within seconds.</p>
+        </>
+      ) : (
+        <>
+          <SubmitButton className="btn btn-primary w-full py-4 text-base shadow-lg shadow-accent/30" pendingText="Reserving your items…">
+            Checkout · {naira(total)}
+          </SubmitButton>
+          <p className="text-center text-[13px] text-muted">Pay by bank transfer or from your wallet on the next step. Items are held for you for 60 minutes.</p>
+        </>
+      )}
     </form>
   );
 }

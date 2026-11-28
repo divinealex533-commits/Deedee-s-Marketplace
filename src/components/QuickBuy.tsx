@@ -13,8 +13,8 @@ const MAX = 50;
 
 /** "Buy now" on a product card: pick a quantity with − / +, then Checkout. */
 export default function QuickBuy({
-  id, title, platform, price, stock, selected = [],
-}: { id: string; title: string; platform: string; price: number; stock: number; selected?: { id: string; preview: string }[] }) {
+  id, title, platform, price, stock, selected = [], walletOnly = false,
+}: { id: string; title: string; platform: string; price: number; stock: number; selected?: { id: string; preview: string }[]; walletOnly?: boolean }) {
   const [open, setOpen] = useState(false);
   const [qty, setQtyRaw] = useState(1);
   const picked = selected.length > 0;
@@ -112,9 +112,10 @@ export default function QuickBuy({
               <input type="hidden" name="listingId" value={id} />
               <input type="hidden" name="qty" value={count} />
               {picked && selected.map((s) => <input key={s.id} type="hidden" name="ids" value={s.id} />)}
-              <SubmitButton className="btn btn-primary w-full py-4 text-base shadow-lg shadow-accent/30" pendingText="Reserving your items…">
-                Checkout · {naira(count * price)}
+              <SubmitButton className="btn btn-primary w-full py-4 text-base shadow-lg shadow-accent/30" pendingText={walletOnly ? 'Buying… please wait' : 'Reserving your items…'}>
+                {walletOnly ? 'Buy from wallet' : 'Checkout'} · {naira(count * price)}
               </SubmitButton>
+              {walletOnly && <p className="mt-2 text-center text-[13px] text-muted">Paid from your wallet, delivered automatically.</p>}
             </form>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[13px] text-muted">
               <span className="flex items-center gap-3">

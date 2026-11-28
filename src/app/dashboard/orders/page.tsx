@@ -19,11 +19,17 @@ const CHECKOUT_BADGE: Record<CheckoutStatus, [string, string]> = {
   CANCELLED: ['bg-line text-soft', 'Cancelled'],
 };
 
-export default async function OrdersPage() {
+export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ processing?: string }> }) {
   const user = await requireUser();
+  const sp = await searchParams;
   await expireCheckouts().catch(() => 0);
 
-  const [checkouts, orders, myReviews] = await Promise.all([
+  const [processing, checkouts, orders, myReviews] = await Promise.all([
+    prisma.supplierOrder.findMany({
+      where: { userId: user.id, status: { in: ['PENDING', 'AWAITING_LOGINS'] } },
+      orderBy: { createdAt: 'desc' },
+      include: { listing: { select: { title: true, platform: true } } },
+    }),
     prisma.checkout.findMany({
       where: { userId: user.id, status: { not: 'COMPLETED' } },
       orderBy: { createdAt: 'desc' },
@@ -51,6 +57,25 @@ export default async function OrdersPage() {
         </div>
         <Link href="/dashboard/marketplace" className="btn btn-primary">Buy more <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
       </div>
+
+      {sp.processing && <p role="status" className="alert-ok">Payment received from your wallet. Your order is being processed and the logins will appear here shortly.</p>}
+
+      {processing.length > 0 && (
+        <section aria-labelledby="processing" className="space-y-3">
+          <h2 id="processing" className="text-lg font-semibold text-white">Processing</h2>
+          {processing.map((o) => (
+            <div key={o.id} className="card flex flex-wrap items-center gap-4 p-4">
+              <PlatformTile platform={o.listing.platform} size={44} />
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-semibold text-white">{o.quantity} × {o.listing.title}</div>
+                <div className="text-[13px] text-muted">{naira(o.unitPrice * o.quantity)} paid · {formatDate(o.createdAt)}</div>
+              </div>
+              <span className="badge bg-[#10294A] text-[#7DB8FF]">Preparing your logins</span>
+            </div>
+          ))}
+          <p className="text-[13px] text-muted">Usually ready within minutes. If it can’t be delivered, your money goes back to your wallet automatically.</p>
+        </section>
+      )}
 
       {active.length > 0 && (
         <section aria-labelledby="pending" className="space-y-3">

@@ -103,7 +103,7 @@ export default async function CredentialsPage({
                   <tr key={l.id}>
                     <td>
                       <Link href={qs({ listing: l.id, page: undefined })} className="font-medium text-white hover:text-accent-text">{l.title}</Link>
-                      <div className="text-[13px] text-muted">{l.platform}{l.seller ? ` · by seller ${l.seller.name}` : ''}</div>
+                      <div className="text-[13px] text-muted">{l.platform}{l.seller ? ` · by seller ${l.seller.name}` : ''}{l.supplier ? ` · by JosixLog (${l.supplierStock} at supplier)` : ''}</div>
                       <EditListing groups={groups} listing={{ id: l.id, categoryId: l.categoryId, platform: l.platform, title: l.title, description: l.description, price: l.price / 100, active: l.active, hasImage: Boolean(l.imageAt) }} categories={categories} />
                     </td>
                     <td>

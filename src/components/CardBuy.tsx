@@ -47,8 +47,8 @@ function ItemRow({ item, on, toggle }: { item: CardItem; on: boolean; toggle: ()
 }
 
 export default function CardBuy({
-  id, title, platform, price, stock, items,
-}: { id: string; title: string; platform: string; price: number; stock: number; items: CardItem[] }) {
+  id, title, platform, price, stock, items, walletOnly = false,
+}: { id: string; title: string; platform: string; price: number; stock: number; items: CardItem[]; walletOnly?: boolean }) {
   const [picked, setPicked] = useState<string[]>([]);
   const toggle = (itemId: string) => setPicked((p) => (p.includes(itemId) ? p.filter((x) => x !== itemId) : [...p, itemId]));
   const selected = items.filter((i) => picked.includes(i.id));
@@ -71,7 +71,7 @@ export default function CardBuy({
           <div className="text-[11px] font-medium uppercase tracking-wider text-muted">Price</div>
           <div className="font-display text-[26px] font-bold leading-none text-white">{naira(price)}</div>
         </div>
-        <QuickBuy id={id} title={title} platform={platform} price={price} stock={stock} selected={selected} />
+        <QuickBuy id={id} title={title} platform={platform} price={price} stock={stock} selected={selected} walletOnly={walletOnly} />
       </div>
     </>
   );

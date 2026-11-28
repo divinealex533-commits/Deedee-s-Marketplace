@@ -22,8 +22,8 @@ const getHomeData = unstable_cache(
         prisma.order.count({ where: { status: { not: 'REFUNDED' } } }),
         prisma.credential.count({ where: { status: 'AVAILABLE', listing: { active: true } } }),
         prisma.listing.findMany({
-          where: { active: true, credentials: { some: { status: 'AVAILABLE' } } },
-          select: { platform: true, category: { select: { name: true, emoji: true, order: true } }, _count: { select: { credentials: { where: { status: 'AVAILABLE' } } } } },
+          where: { active: true, OR: [{ credentials: { some: { status: 'AVAILABLE' } } }, { supplierStock: { gt: 0 } }] },
+          select: { platform: true, supplierStock: true, category: { select: { name: true, emoji: true, order: true } }, _count: { select: { credentials: { where: { status: 'AVAILABLE' } } } } },
         }),
       ]);
       // Homepage shows categories only; the listings themselves are in the marketplace after login
@@ -32,7 +32,7 @@ const getHomeData = unstable_cache(
       for (const l of listings) {
         const name = l.category?.name ?? l.platform;
         const g = byCategory.get(name) ?? { name, emoji: l.category?.emoji ?? '', order: l.category?.order ?? 1000, stock: 0 };
-        g.stock += l._count.credentials;
+        g.stock += l._count.credentials + l.supplierStock;
         byCategory.set(name, g);
       }
       const categories = [...byCategory.values()].sort((a, b) => a.order - b.order || b.stock - a.stock);
@@ -48,7 +48,7 @@ const getHomeData = unstable_cache(
       return {
         users,
         delivered,
-        inStock,
+        inStock: inStock + listings.reduce((n, l) => n + l.supplierStock, 0),
         reviews: latest.map((r) => ({ id: r.id, rating: r.rating, comment: r.comment, name: reviewAuthor(r), item: r.listing?.title ?? null, source: r.source })),
         overall: { avg: overall._avg.rating ?? 0, count: overall._count._all },
         categories,
