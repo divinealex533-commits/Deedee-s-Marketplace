@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { LayoutDashboard, Menu } from 'lucide-react';
+import { LayoutDashboard } from 'lucide-react';
+import MobileMenu from './MobileMenu';
 import Logo from './Logo';
 import ThemeToggle from './ThemeToggle';
 import { getSession } from '@/lib/auth';
@@ -40,25 +41,7 @@ export default async function SiteHeader() {
             </>
           )}
 
-          {/* Mobile menu (no JavaScript needed) */}
-          <details className="group relative md:hidden">
-            <summary className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-xl border border-line2 text-soft marker:hidden [&::-webkit-details-marker]:hidden" aria-label="Menu">
-              <Menu className="h-5 w-5" aria-hidden="true" />
-            </summary>
-            <div className="absolute right-0 top-14 w-56 rounded-2xl border border-line2 bg-panel p-2 shadow-2xl shadow-black/50">
-              {links.map((l) => (
-                <Link key={l.href} href={l.href} className="block rounded-xl px-4 py-3 text-[15px] text-soft hover:bg-line hover:text-white">
-                  {l.label}
-                </Link>
-              ))}
-              <div className="mt-1 border-t border-line pt-1"><ThemeToggle variant="row" /></div>
-              {!session && (
-                <Link href="/login" className="mt-1 block rounded-xl border-t border-line px-4 py-3 text-[15px] font-semibold text-white hover:bg-line">
-                  Log in
-                </Link>
-              )}
-            </div>
-          </details>
+          <MobileMenu dashboard={session ? dash : null} />
         </div>
       </nav>
     </header>
