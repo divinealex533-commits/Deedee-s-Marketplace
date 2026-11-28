@@ -97,6 +97,15 @@ function asList(body: unknown): Record<string, unknown>[] {
   return (find(body, 0) ?? []).filter((x): x is Record<string, unknown> => !!x && typeof x === 'object');
 }
 
+/** Last page number if the reply says (Laravel-style meta.last_page etc.), else null. */
+function lastPage(body: Record<string, unknown> | null): number | null {
+  if (!body) return null;
+  const d = (body.data && !Array.isArray(body.data) ? body.data : {}) as Record<string, unknown>;
+  const meta = (body.meta ?? d.meta ?? body.pagination ?? d.pagination ?? {}) as Record<string, unknown>;
+  const v = Number(meta.last_page ?? meta.total_pages ?? meta.pages ?? body.last_page ?? d.last_page ?? body.total_pages ?? d.total_pages);
+  return Number.isFinite(v) && v > 0 ? v : null;
+}
+
 /** Pagination info wherever it sits in the reply. */
 function nextCursor(body: Record<string, unknown> | null): string | null {
   if (!body) return null;
@@ -104,7 +113,11 @@ function nextCursor(body: Record<string, unknown> | null): string | null {
   const meta = (body.meta ?? d.meta ?? {}) as Record<string, unknown>;
   const more = body.has_more ?? d.has_more ?? meta.has_more;
   const next = body.next_cursor ?? d.next_cursor ?? meta.next_cursor;
-  return more !== false && typeof next === 'string' && next ? next : null;
+  if (more !== false && typeof next === 'string' && next) return next;
+  const links = (body.links ?? d.links ?? meta.links ?? {}) as Record<string, unknown>;
+  const href = typeof links.next === 'string' ? links.next : '';
+  const m = href.match(/[?&]cursor=([^&]+)/);
+  return m ? decodeURIComponent(m[1]!) : null;
 }
 
 const num = (...vals: unknown[]) => {
@@ -170,20 +183,42 @@ export async function syncJosix(): Promise<{ ok: true; added: number; updated: n
   const products: JProduct[] = [];
   let cursor = '';
   let r0Keys = '';
-  for (let page = 0; page < 30; page++) {
-    const r = await call(cfg.apiKey, 'GET', `/products?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
-    if (!r.ok) return { ok: false, error: msg(r) };
-    if (page === 0 && r.body) {
+  // Page through the catalogue. JosixLog may page by cursor, by page number, or with a "next" link,
+  // so we follow whichever it gives and stop when a page brings nothing new.
+  const seenIds = new Set<string>();
+  let pageNo = 1;
+  for (let i = 0; i < 60; i++) {
+    const q = cursor
+      ? `limit=100&cursor=${encodeURIComponent(cursor)}`
+      : `limit=100&per_page=100&page=${pageNo}`;
+    const r = await call(cfg.apiKey, 'GET', `/products?${q}`);
+    if (!r.ok) {
+      if (i === 0) return { ok: false, error: msg(r) };
+      break; // keep what we already have
+    }
+    if (i === 0 && r.body) {
       const d = r.body.data;
       r0Keys = [...Object.keys(r.body), ...(d && typeof d === 'object' && !Array.isArray(d) ? Object.keys(d).map((k) => `data.${k}`) : [])].join(', ').slice(0, 200);
     }
-    for (const raw of asList(r.body)) {
+    const list = asList(r.body);
+    let fresh = 0;
+    for (const raw of list) {
       const p = normalise(raw);
-      if (p) products.push(p);
+      if (!p || seenIds.has(String(p.id))) continue;
+      seenIds.add(String(p.id));
+      products.push(p);
+      fresh++;
     }
+    if (fresh === 0) break;
     const next = nextCursor(r.body);
-    if (!next || next === cursor) break;
-    cursor = next;
+    if (next && next !== cursor) {
+      cursor = next;
+      continue;
+    }
+    cursor = '';
+    if (lastPage(r.body) !== null && pageNo >= (lastPage(r.body) as number)) break;
+    if (list.length < 20 && lastPage(r.body) === null) break; // a short page means the end
+    pageNo++;
   }
 
   if (!products.length) {
