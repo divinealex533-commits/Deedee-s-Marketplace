@@ -16,6 +16,7 @@ const items: NavItem[] = [
   { href: '/admin/users', label: 'Users', icon: 'users' },
   { href: '/admin/sellers', label: 'Sellers', icon: 'sellers' },
   { href: '/admin/supplier', label: 'Supplier', icon: 'api' },
+  { href: '/admin/api-keys', label: 'API keys', icon: 'pool' },
   { href: '/admin/reviews', label: 'Reviews', icon: 'reviews' },
   { href: '/admin/bank-accounts', label: 'Bank accounts', icon: 'banks' },
   { href: '/admin/settings', label: 'Settings', icon: 'settings' },

@@ -12,6 +12,7 @@ import { readImage } from '@/lib/image';
 import { getReferralConfig } from '@/lib/settings';
 import { reverseSellerEarning } from '@/lib/seller';
 import { SITE_URL } from '@/lib/site';
+import { sendWebhook } from '@/lib/webhooks';
 import { announceStock, BOT_COMMANDS, esc, getBotConfig, postToChannel, saveBotConfig, tg } from '@/lib/telegram';
 import type { FormState } from './types';
 
@@ -351,6 +352,10 @@ export async function approveDeposit(_: FormState, fd: FormData): Promise<FormSt
   });
 
   revalidatePath('/admin', 'layout');
+  if (done) {
+    const d = await prisma.deposit.findUnique({ where: { id }, select: { userId: true } });
+    if (d) await sendWebhook(d.userId, 'deposit.approved', { deposit_id: id, amount: k / 100, currency: 'NGN' });
+  }
   return done ? { ok: `Approved. ${naira(k)} added to the customer’s wallet.` } : { error: 'This deposit was already reviewed.' };
 }
 
@@ -363,6 +368,10 @@ export async function rejectDeposit(_: FormState, fd: FormData): Promise<FormSta
     data: { status: 'REJECTED', reviewNote: reason, reviewedAt: new Date() },
   });
   revalidatePath('/admin', 'layout');
+  if (r.count) {
+    const d = await prisma.deposit.findUnique({ where: { id }, select: { userId: true, amount: true } });
+    if (d) await sendWebhook(d.userId, 'deposit.rejected', { deposit_id: id, amount: d.amount / 100, currency: 'NGN', reason });
+  }
   return r.count ? { ok: 'Deposit rejected. The customer will see your reason.' } : { error: 'This deposit was already reviewed.' };
 }
 

@@ -121,6 +121,9 @@ model User {
   sellerEarnings     SellerEarning[]
   withdrawals        Withdrawal[]
   supplierOrders     SupplierOrder[]
+  /// Reseller API: where we send webhook events, and the secret used to sign them
+  webhookUrl    String?
+  webhookSecret String?
   createdAt     DateTime      @default(now())
 
   @@index([createdAt])
@@ -228,6 +231,8 @@ model Order {
   amount       Int
   checkoutId   String?
   checkout     Checkout?   @relation(fields: [checkoutId], references: [id], onDelete: SetNull)
+  /// Set when the login came from a supplier purchase (links the orders of one purchase)
+  supplierOrderRef String?
   status       OrderStatus @default(ESCROW)
   earning      SellerEarning?
   confirmedAt  DateTime?
@@ -317,6 +322,11 @@ model ApiKey {
   keyHash    String    @unique
   lastUsedAt DateTime?
   revokedAt  DateTime?
+  /// Keys work only once the admin approves them. Keys made before approval existed stay approved.
+  approved   Boolean   @default(true)
+  rejectedAt DateTime?
+  /// What the customer said they'll use the key for (shown to the admin when approving)
+  purpose    String    @default("")
   createdAt  DateTime  @default(now())
 
   @@index([userId])
@@ -465,6 +475,8 @@ model SupplierOrder {
   supplierOrderId String?
   status          SupplierOrderStatus @default(PENDING)
   note            String              @default("")
+  /// "api" when bought through the reseller API
+  source          String              @default("web")
   createdAt       DateTime            @default(now())
   updatedAt       DateTime            @updatedAt
 

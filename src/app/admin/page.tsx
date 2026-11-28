@@ -39,7 +39,7 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
   const [
     totalUsers, newToday, visitorsToday, onlineNow, ordersToday, salesToday, salesYesterday, salesAll, inStock, disputes,
     weekUsers, weekOrders, recentUsers, recentOrders, listings, pendingDeposits, pendingPayments,
-    sellerPlans, sellerEarnings, withdrawals, supplierOpen,
+    sellerPlans, sellerEarnings, withdrawals, supplierOpen, keysPending,
   ] = await Promise.all([
     prisma.user.count({ where: { role: 'USER' } }),
     prisma.user.count({ where: { role: 'USER', createdAt: { gte: today } } }),
@@ -62,6 +62,7 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
     prisma.sellerEarning.count({ where: { status: 'PENDING' } }),
     prisma.withdrawal.count({ where: { status: 'PENDING' } }),
     prisma.supplierOrder.count({ where: { status: { in: ['PENDING', 'AWAITING_LOGINS'] } } }),
+    prisma.apiKey.count({ where: { approved: false, rejectedAt: null, revokedAt: null } }),
   ]);
 
   // Last 7 days (Lagos time): sales and new users per day
@@ -95,6 +96,7 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
     { href: '/admin/sellers', icon: Store, count: sellerTasks, label: 'Seller requests', sub: sellerTasks ? [sellerPlans && `${sellerPlans} plan`, sellerEarnings && `${sellerEarnings} sale`, withdrawals && `${withdrawals} payout`].filter(Boolean).join(' · ') : 'Nothing waiting', tone: 'text-success bg-[#0F3B2C]' },
   ];
   if (supplierOpen > 0) tasks.push({ href: '/admin/supplier', icon: Truck, count: supplierOpen, label: 'Supplier orders', sub: 'Waiting for JosixLog delivery', tone: 'text-[#7DB8FF] bg-[#10294A]' });
+  if (keysPending > 0) tasks.push({ href: '/admin/api-keys', icon: KeyRound, count: keysPending, label: 'API key requests', sub: 'Approve or reject', tone: 'text-accent-text bg-accent/15' });
   const openTasks = tasks.reduce((a, t) => a + t.count, 0);
 
   const shortcuts: { href: string; icon: LucideIcon; label: string }[] = [

@@ -1,7 +1,8 @@
 import type { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/db';
-import { authenticate, fail, ok, orderInclude, serializeOrder, toNaira } from '@/lib/api';
+import { authenticate, fail, ok, orderInclude, purchasePayload, serializeOrder, toNaira } from '@/lib/api';
+import { buyFromSupplier } from '@/lib/josix';
 import { MAX_PER_ORDER, purchase } from '@/lib/purchase';
 
 export const dynamic = 'force-dynamic';
@@ -39,6 +40,32 @@ export async function POST(req: NextRequest) {
   const b = parsed.data;
 
   if (auth.user.role === 'ADMIN') return fail(403, 'admin_cannot_buy', 'Admin accounts can’t buy products.');
+
+  // Supplier products: bought by quantity, delivered automatically (usually within seconds)
+  const target = await prisma.listing.findFirst({ where: { id: b.product_id, active: true }, select: { supplier: true } });
+  if (target?.supplier) {
+    if (b.item_ids) return fail(422, 'validation_error', 'This product is bought by quantity only. Send quantity instead of item_ids.');
+    const r = await buyFromSupplier(auth.user.id, b.product_id, b.quantity ?? 1, { reference: b.reference, source: 'api' });
+    if (!r.ok) {
+      switch (r.error) {
+        case 'funds':
+          return fail(402, 'insufficient_balance', 'Your wallet balance is too low for this order. Fund your wallet and try again.');
+        case 'stock':
+          return fail(409, 'out_of_stock', 'Not enough stock for that quantity.');
+        case 'duplicate':
+          return fail(409, 'duplicate_reference', 'An order with this reference already exists. Nothing was charged.');
+        case 'supplier':
+          return fail(503, 'temporarily_unavailable', 'This product can’t be delivered right now. Nothing was charged (or it was refunded). Try again later.');
+        case 'gone':
+          return fail(404, 'product_not_found', 'No active product with that id.');
+        default:
+          return fail(422, 'validation_error', `quantity must be between 1 and ${MAX_PER_ORDER}.`);
+      }
+    }
+    const payload = await purchasePayload(r.id);
+    const user = await prisma.user.findUnique({ where: { id: auth.user.id }, select: { balance: true } });
+    return ok({ ...payload, reference: b.reference ?? null, balance: toNaira(user?.balance ?? 0) }, r.delivered ? 201 : 202);
+  }
 
   const result = await purchase({
     userId: auth.user.id,

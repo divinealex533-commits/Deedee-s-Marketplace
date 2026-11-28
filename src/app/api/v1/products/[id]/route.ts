@@ -16,13 +16,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const { id } = await params;
   const l = await prisma.listing.findFirst({
-    where: { id, active: true, supplier: null },
-    include: { _count: { select: { credentials: { where: { status: 'AVAILABLE' } } } } },
+    where: { id, active: true },
+    include: { _count: { select: { credentials: { where: { status: 'AVAILABLE' } } } }, category: { select: { id: true, name: true } } },
   });
   if (!l) return fail(404, 'product_not_found', 'No active product with that id.');
 
   const base = SITE_URL;
-  const withItems = req.nextUrl.searchParams.get('items') === 'true';
+  const withItems = req.nextUrl.searchParams.get('items') === 'true' && !l.supplier;
   const items = withItems
     ? (
         await prisma.credential.findMany({
@@ -41,7 +41,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     description: l.description,
     price: toNaira(l.price),
     currency: 'NGN',
-    stock: l._count.credentials,
+    stock: l.supplier ? l.supplierStock : l._count.credentials,
+    category: l.category ? { id: l.category.id, name: l.category.name } : null,
+    pick_items: !l.supplier,
+    delivery: l.supplier ? 'automatic' : 'instant',
     image_url: l.imageAt ? `${base}/api/listings/${l.id}/image?v=${l.imageAt.getTime()}` : null,
     created_at: l.createdAt.toISOString(),
     ...(items ? { items } : {}),

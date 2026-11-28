@@ -37,7 +37,8 @@ export async function authenticate(req: NextRequest) {
   }
 
   const apiKey = await prisma.apiKey.findUnique({ where: { keyHash: sha256(key) }, include: { user: true } });
-  if (!apiKey || apiKey.revokedAt) return { error: fail(401, 'invalid_api_key', 'That API key is not valid or has been revoked.') };
+  if (!apiKey || apiKey.revokedAt || apiKey.rejectedAt) return { error: fail(401, 'invalid_api_key', 'That API key is not valid or has been revoked.') };
+  if (!apiKey.approved) return { error: fail(403, 'key_pending_approval', 'This API key is waiting for approval by DeeDee’s Marketplace. You’ll be able to use it once it’s approved.') };
   if (apiKey.user.banned) return { error: fail(403, 'account_suspended', 'This account has been suspended. Contact support.') };
 
   // Don't write on every request: update "last used" at most once a minute.
@@ -74,3 +75,21 @@ export const orderInclude = {
   listing: { select: { id: true, title: true, platform: true } },
   credential: { select: { login: true, secretEnc: true } },
 } as const;
+
+/** A supplier purchase for the API / webhooks: status plus delivered orders (with logins). */
+export async function purchasePayload(soId: string) {
+  const so = await prisma.supplierOrder.findUnique({ where: { id: soId }, include: { listing: { select: { id: true, title: true } } } });
+  if (!so) return null;
+  const orders = await prisma.order.findMany({ where: { supplierOrderRef: so.id }, include: orderInclude, orderBy: { createdAt: 'asc' } });
+  const status = so.status === 'DELIVERED' ? 'delivered' : so.status === 'REFUNDED' ? 'refunded' : 'processing';
+  return {
+    purchase_id: so.id,
+    status,
+    product: { id: so.listing.id, title: so.listing.title },
+    quantity: so.quantity,
+    total: toNaira(so.unitPrice * so.quantity),
+    currency: 'NGN',
+    created_at: so.createdAt.toISOString(),
+    orders: orders.map(serializeOrder),
+  };
+}

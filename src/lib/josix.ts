@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
+import { sendWebhook } from './webhooks';
 import { prisma } from './db';
 import { decrypt, encrypt, encryptSecret } from './crypto';
 
@@ -344,7 +345,7 @@ export async function deliverSupplierOrder(soId: string, lines: string[]): Promi
       const cred = await tx.credential.create({
         data: { listingId: so.listingId, login: (login ?? line).trim().slice(0, 300), status: 'SOLD', secretEnc: encryptSecret({ password: password.trim(), notes: rest.join(sep).trim().slice(0, 2000) }) },
       });
-      await tx.order.create({ data: { userId: so.userId, listingId: so.listingId, credentialId: cred.id, amount: so.unitPrice } });
+      await tx.order.create({ data: { userId: so.userId, listingId: so.listingId, credentialId: cred.id, amount: so.unitPrice, supplierOrderRef: so.id } });
     }
     // Fewer logins than bought: refund the rest
     const missing = so.quantity - clean.length;
@@ -358,6 +359,7 @@ export async function deliverSupplierOrder(soId: string, lines: string[]): Promi
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'Could not deliver.' };
   }
+  await notifyPurchase(soId, 'purchase.delivered');
   return { ok: true, delivered: clean.length };
 }
 
@@ -371,7 +373,19 @@ export async function refundSupplierOrder(soId: string, reason: string) {
     await tx.user.update({ where: { id: so.userId }, data: { balance: { increment: amount } } });
     await tx.transaction.create({ data: { userId: so.userId, type: 'REFUND', amount, description: `Refund: ${so.listing.title}` } });
     return true;
+  }).then(async (done) => {
+    if (done) await notifyPurchase(soId, 'purchase.refunded');
+    return done;
   });
+}
+
+/** Webhook to the buyer's site (reseller API users) when a supplier purchase is delivered or refunded. */
+async function notifyPurchase(soId: string, event: 'purchase.delivered' | 'purchase.refunded') {
+  const so = await prisma.supplierOrder.findUnique({ where: { id: soId }, select: { userId: true } });
+  if (!so) return;
+  const { purchasePayload } = await import('./api');
+  const data = await purchasePayload(soId);
+  if (data) await sendWebhook(so.userId, event, data);
 }
 
 /** Asks JosixLog about an order and delivers it if the logins are available. */
@@ -400,10 +414,10 @@ export async function checkSupplierOrder(soId: string): Promise<string> {
 
 // ── Buying ───────────────────────────────────────────
 
-export type SupplierBuyResult = { ok: true; id: string; delivered: boolean } | { ok: false; error: 'funds' | 'stock' | 'gone' | 'invalid' | 'supplier' };
+export type SupplierBuyResult = { ok: true; id: string; delivered: boolean } | { ok: false; error: 'funds' | 'stock' | 'gone' | 'invalid' | 'supplier' | 'duplicate' };
 
 /** Customer buys a supplier product: wallet is charged, we order from JosixLog, logins are delivered (or refunded on failure). */
-export async function buyFromSupplier(userId: string, listingId: string, quantity: number): Promise<SupplierBuyResult> {
+export async function buyFromSupplier(userId: string, listingId: string, quantity: number, opts: { reference?: string; source?: 'web' | 'api' } = {}): Promise<SupplierBuyResult> {
   const qty = Math.floor(quantity);
   if (!Number.isFinite(qty) || qty < 1 || qty > 50) return { ok: false, error: 'invalid' };
   const cfg = await getJosixConfig();
@@ -414,14 +428,29 @@ export async function buyFromSupplier(userId: string, listingId: string, quantit
 
   const total = listing.price * qty;
   // 1. Charge the wallet and record the order (one transaction)
-  const so = await prisma.$transaction(async (tx) => {
-    const debit = await tx.user.updateMany({ where: { id: userId, balance: { gte: total } }, data: { balance: { decrement: total } } });
-    if (debit.count !== 1) return null;
-    await tx.transaction.create({ data: { userId, type: 'PURCHASE', amount: -total, description: `Bought ${qty} × ${listing.title}` } });
-    return tx.supplierOrder.create({
-      data: { userId, listingId, supplier: SUPPLIER, quantity: qty, unitPrice: listing.price, unitCost: listing.supplierCost ?? 0 },
+  let so;
+  try {
+    so = await prisma.$transaction(async (tx) => {
+      const debit = await tx.user.updateMany({ where: { id: userId, balance: { gte: total } }, data: { balance: { decrement: total } } });
+      if (debit.count !== 1) return null;
+      await tx.transaction.create({
+        data: {
+          userId,
+          type: 'PURCHASE',
+          amount: -total,
+          description: `Bought ${qty} × ${listing.title}${opts.source === 'api' ? ' (API)' : ''}`,
+          // The same API reference can't be charged twice
+          reference: opts.reference ? `API-${userId}-${opts.reference}` : undefined,
+        },
+      });
+      return tx.supplierOrder.create({
+        data: { userId, listingId, supplier: SUPPLIER, quantity: qty, unitPrice: listing.price, unitCost: listing.supplierCost ?? 0, source: opts.source ?? 'web' },
+      });
     });
-  });
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') return { ok: false, error: 'duplicate' };
+    throw e;
+  }
   if (!so) return { ok: false, error: 'funds' };
 
   // 2. Order from JosixLog (the idempotency key stops double orders if this is ever retried)

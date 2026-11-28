@@ -40,6 +40,22 @@ const endpoints: Endpoint[] = [
 }`,
   },
   {
+    id: 'categories',
+    method: 'GET',
+    path: '/categories',
+    title: 'List categories',
+    text: 'The categories products are grouped in, with how many active products each has. Use the id to filter products.',
+    request: `curl ${BASE}/categories \\
+  -H "Authorization: Bearer YOUR_API_KEY"`,
+    response: `{
+  "success": true,
+  "data": [
+    { "id": "clxcat0001", "name": "Texting Apps", "emoji": "💬", "product_count": 12 },
+    { "id": "clxcat0002", "name": "Facebook", "emoji": null, "product_count": 40 }
+  ]
+}`,
+  },
+  {
     id: 'list-products',
     method: 'GET',
     path: '/products',
@@ -48,6 +64,7 @@ const endpoints: Endpoint[] = [
     paramsLabel: 'Query parameters',
     params: [
       { name: 'platform', type: 'string', text: 'Only this platform, e.g. Instagram' },
+      { name: 'category_id', type: 'string', text: 'Only this category (from List categories)' },
       { name: 'in_stock', type: 'boolean', text: 'true to hide sold-out products' },
     ],
     request: `curl "${BASE}/products?in_stock=true" \\
@@ -63,6 +80,9 @@ const endpoints: Endpoint[] = [
       "price": 15000,
       "currency": "NGN",
       "stock": 42,
+      "category": { "id": "clxcat0003", "name": "Instagram" },
+      "pick_items": true,
+      "delivery": "instant",
       "image_url": "${SITE_URL}/api/listings/clx9a2b3c0001/image?v=1795070000000",
       "created_at": "2026-11-19T08:00:00.000Z"
     }
@@ -104,6 +124,11 @@ const endpoints: Endpoint[] = [
       <>
         Charges your wallet and returns the logins immediately. Send <code>quantity</code> to get the oldest items first, or{' '}
         <code>item_ids</code> to buy specific ones. Up to 50 per request. If anything can’t be bought, nothing is charged.
+        <br /><br />
+        Products with <code>delivery: &quot;automatic&quot;</code> (and <code>pick_items: false</code>) are bought by <code>quantity</code> only.
+        They usually deliver at once (status <code>201</code>). If not, you get <code>202</code> with <code>status: &quot;processing&quot;</code> and a{' '}
+        <code>purchase_id</code>: check it with <a href="#get-purchase" className="font-semibold text-accent-text">Get a purchase</a> or wait for the{' '}
+        <a href="#webhooks" className="font-semibold text-accent-text">webhook</a>. If it can’t be delivered, your wallet is refunded automatically.
       </>
     ),
     paramsLabel: 'JSON body',
@@ -193,18 +218,41 @@ console.log(json.data.orders[0].credential);`,
   }
 }`,
   },
+  {
+    id: 'get-purchase',
+    method: 'GET',
+    path: '/purchases/{id}',
+    title: 'Get a purchase',
+    text: 'For automatic-delivery products: whether a purchase is processing, delivered or refunded, with its logins once delivered.',
+    request: `curl ${BASE}/purchases/clxpur0001 \\
+  -H "Authorization: Bearer YOUR_API_KEY"`,
+    response: `{
+  "success": true,
+  "data": {
+    "purchase_id": "clxpur0001",
+    "status": "delivered",
+    "product": { "id": "clx9a2b3c0099", "title": "Facebook aged account" },
+    "quantity": 1,
+    "total": 5000,
+    "currency": "NGN",
+    "orders": [ { "id": "clxorder0042", "credential": { "login": "…", "password": "…", "notes": "" }, "...": "..." } ]
+  }
+}`,
+  },
 ];
 
 const errors: [number, string, string][] = [
   [401, 'missing_api_key', 'No key was sent'],
   [401, 'invalid_api_key', 'Wrong or revoked key'],
   [402, 'insufficient_balance', 'Wallet balance too low for the order'],
+  [403, 'key_pending_approval', 'Your key is waiting for our approval'],
   [403, 'account_suspended', 'Your account is suspended'],
   [404, 'product_not_found / order_not_found', 'No such product or order'],
   [409, 'out_of_stock', 'Not enough stock, or a chosen item was just sold'],
   [409, 'duplicate_reference', 'You already used this reference (nothing charged)'],
   [422, 'validation_error', 'Something in the request is missing or wrong'],
   [429, 'rate_limited', 'More than 60 requests in a minute'],
+  [503, 'temporarily_unavailable', 'An automatic-delivery product can’t be delivered right now (not charged / refunded)'],
 ];
 
 const toc = [
@@ -213,6 +261,7 @@ const toc = [
   ['responses', 'Responses & errors'],
   ['limits', 'Limits'],
   ...endpoints.map((e) => [e.id, e.title] as [string, string]),
+  ['webhooks', 'Webhooks'],
   ['statuses', 'Order statuses'],
 ];
 
@@ -271,7 +320,7 @@ export default function ApiDocsPage() {
           <section id="auth" className="scroll-mt-24">
             <h2 className="font-display text-3xl font-bold text-white">Authentication</h2>
             <p className="mt-3">
-              Create a key in <Link href="/dashboard/api" className="font-semibold text-accent-text">Dashboard → API</Link>. Keys start with <code>dd_live_</code> and are shown only once. Send it in the <code>Authorization</code> header on every request:
+              Create a key in <Link href="/dashboard/api" className="font-semibold text-accent-text">Dashboard → API</Link>. Keys start with <code>dd_live_</code> and are shown only once. New keys are reviewed by our team and work once approved (until then calls return <code>key_pending_approval</code>). Send it in the <code>Authorization</code> header on every request:
             </p>
             <div className="mt-4"><CodeBlock code={'Authorization: Bearer dd_live_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'} label="Header" /></div>
             <p className="mt-4 rounded-2xl border border-warn/30 bg-[#3D2E0A]/50 p-4 text-[15px] text-warn">
@@ -369,6 +418,42 @@ export default function ApiDocsPage() {
               </table>
             </div>
             <p className="mt-4 text-[15px] text-muted">To report a problem with an API order, open it in your dashboard or message us on WhatsApp with the order id.</p>
+          </section>
+
+          {/* Webhooks */}
+          <section id="webhooks" className="scroll-mt-24 border-t border-line pt-12">
+            <h2 className="font-display text-3xl font-bold text-white">Webhooks</h2>
+            <p className="mt-3">
+              Add an https URL in <Link href="/dashboard/api" className="font-semibold text-accent-text">Dashboard → API → Webhooks</Link> and we’ll POST JSON to it when something changes. Reply with any 2xx status within 5 seconds.
+            </p>
+            <div className="table-wrap mt-6">
+              <table className="data-table min-w-[480px]">
+                <thead><tr><th scope="col">Event</th><th scope="col">When</th></tr></thead>
+                <tbody>
+                  <tr><td><code>purchase.delivered</code></td><td className="text-muted">An automatic-delivery purchase was delivered (includes the logins, same shape as Get a purchase)</td></tr>
+                  <tr><td><code>purchase.refunded</code></td><td className="text-muted">A purchase couldn’t be delivered and your wallet was refunded</td></tr>
+                  <tr><td><code>deposit.approved</code></td><td className="text-muted">A wallet deposit was approved and credited</td></tr>
+                  <tr><td><code>deposit.rejected</code></td><td className="text-muted">A wallet deposit was rejected (includes the reason)</td></tr>
+                  <tr><td><code>ping</code></td><td className="text-muted">The test button in your dashboard</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div className="mt-6"><CodeBlock label="Example body" code={`{
+  "id": "evt_3f9a1c2b7d4e5f60",
+  "event": "deposit.approved",
+  "created_at": "2026-11-28T22:00:00.000Z",
+  "data": { "deposit_id": "clxdep0001", "amount": 10000, "currency": "NGN" }
+}`} /></div>
+            <p className="mt-6">
+              Every request has an <code>X-DeeDees-Signature</code> header: the HMAC-SHA256 of the raw body, signed with your signing secret, in hex. Check it before trusting the request:
+            </p>
+            <div className="mt-4"><CodeBlock label="Node.js" code={`import crypto from 'node:crypto';
+
+function isFromDeeDees(rawBody, signature, secret) {
+  const expected = crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
+  return signature?.length === expected.length &&
+    crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
+}`} /></div>
           </section>
 
           {/* CTA */}
