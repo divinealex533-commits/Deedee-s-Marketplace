@@ -11,6 +11,9 @@ import { decrypt, encrypt, encryptSecret } from './crypto';
 export const SUPPLIER = 'josix';
 const BASE = 'https://josixlog.com/api/v1';
 
+/** Product words we refuse to import (stolen accounts, scam/fraud tools, non-consensual imagery). */
+const BLOCKED = /hack(ed)?\b|stolen|cracked|carding|\bcvv\b|fullz|bank ?logs?|fake (bank|balance|alert)|flip(ping)? (bank|money)|undress|nudif|cloth(es)? remov|deep ?nude|spoof|phish|keylog|\bcc dump|sim swap/i;
+
 export type JosixConfig = { apiKey: string; markup: number; webhookSecret: string; enabled: boolean; lastSync: string | null; lastSyncNote: string };
 const DEFAULTS: JosixConfig = { apiKey: '', markup: 3000, webhookSecret: '', enabled: false, lastSync: null, lastSyncNote: '' };
 
@@ -239,8 +242,16 @@ export async function syncJosix(): Promise<{ ok: true; added: number; updated: n
   const creates: Prisma.ListingCreateManyInput[] = [];
   const updates: Prisma.PrismaPromise<unknown>[] = [];
 
+  let blocked = 0;
   for (const p of products) {
     if (p.id == null || typeof p.price_cents !== 'number') continue;
+    // Never sell stolen accounts or scam tools, even if the supplier lists them
+    if (BLOCKED.test(`${p.title ?? ''} ${p.description ?? ''} ${p.provider_category ?? ''}`)) {
+      blocked++;
+      const old = byPid.get(String(p.id));
+      if (old) updates.push(prisma.listing.update({ where: { id: old.id }, data: { active: false, supplierStock: 0 } }));
+      continue;
+    }
     const pid = String(p.id);
     seen.add(pid);
     const title = String(p.title ?? 'Product').slice(0, 120);
@@ -279,7 +290,7 @@ export async function syncJosix(): Promise<{ ok: true; added: number; updated: n
   if (creates.length) await prisma.listing.createMany({ data: creates, skipDuplicates: true });
   for (let i = 0; i < updates.length; i += 100) await prisma.$transaction(updates.slice(i, i + 100));
 
-  await saveJosixConfig({ ...cfg, lastSync: new Date().toISOString(), lastSyncNote: `${products.length} products · ${added} new · ${updated} updated` });
+  await saveJosixConfig({ ...cfg, lastSync: new Date().toISOString(), lastSyncNote: `${products.length} products · ${added} new · ${updated} updated${blocked ? ` · ${blocked} blocked` : ''}` });
   return { ok: true, added, updated, total: products.length };
 }
 

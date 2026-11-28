@@ -14,8 +14,15 @@ export const metadata = { title: 'Supplier' };
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
-export default async function SupplierPage() {
+export default async function SupplierPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const { q = '' } = await searchParams;
   const cfg = await getJosixConfig();
+  const priceCheck = await prisma.listing.findMany({
+    where: { supplier: SUPPLIER, ...(q ? { title: { contains: q, mode: 'insensitive' as const } } : {}) },
+    orderBy: { title: 'asc' },
+    take: 30,
+    select: { id: true, title: true, price: true, supplierCost: true, supplierStock: true, active: true },
+  });
   const [open, recent, counts] = await Promise.all([
     prisma.supplierOrder.findMany({
       where: { status: { in: ['PENDING', 'AWAITING_LOGINS'] } },
@@ -103,6 +110,43 @@ export default async function SupplierPage() {
           </p>
         </section>
       </div>
+
+      <section aria-labelledby="prices" className="card p-6">
+        <h2 id="prices" className="text-lg font-semibold text-white">Price check</h2>
+        <p className="mt-1 text-sm text-muted">JosixLog’s price, your price and your markup for each product. Tap a product to see it as a customer does.</p>
+        <form className="mt-4 flex gap-2" role="search">
+          <label htmlFor="pq" className="sr-only">Search products</label>
+          <input id="pq" name="q" defaultValue={q} placeholder="Search, e.g. Facebook" className="input" />
+          <button type="submit" className="btn btn-primary">Search</button>
+        </form>
+        {priceCheck.length ? (
+          <div className="table-wrap mt-4">
+            <table className="data-table min-w-[640px]">
+              <thead><tr><th scope="col">Product</th><th scope="col">JosixLog price</th><th scope="col">Your price</th><th scope="col">Your markup</th><th scope="col">Stock</th></tr></thead>
+              <tbody>
+                {priceCheck.map((l) => {
+                  const mk = l.price - (l.supplierCost ?? 0);
+                  return (
+                    <tr key={l.id}>
+                      <td>
+                        <Link href={`/dashboard/marketplace/${l.id}`} className="font-medium text-white hover:text-accent-text">{l.title}</Link>
+                        {!l.active && <span className="badge ml-2 bg-line text-soft">Hidden</span>}
+                      </td>
+                      <td className="text-soft">{naira(l.supplierCost ?? 0)}</td>
+                      <td className="font-semibold text-white">{naira(l.price)}</td>
+                      <td className={mk === cfg.markup * 100 ? 'font-semibold text-success' : 'font-semibold text-warn'}>+{naira(mk)}</td>
+                      <td className="text-soft">{l.supplierStock}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="mt-4 text-muted">{q ? 'No products match that.' : 'No products yet. Tap Sync products now.'}</p>
+        )}
+        <p className="mt-3 text-[13px] text-muted">Showing up to 30. Green markup = matches your setting. If you change the markup, sync again to update prices.</p>
+      </section>
 
       <section aria-labelledby="open">
         <h2 id="open" className="mb-3 text-xl font-semibold text-white">Orders needing attention ({open.length})</h2>
