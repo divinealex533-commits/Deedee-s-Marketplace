@@ -78,6 +78,65 @@ export async function josixBalance(apiKey: string): Promise<{ ok: true; kobo: nu
   return { ok: true, kobo };
 }
 
+/** Finds the list in a reply, whether it is data: [...] or data: { items/products/data: [...] }. */
+function asList(body: unknown): Record<string, unknown>[] {
+  const seen = new Set<unknown>();
+  const find = (v: unknown, depth: number): unknown[] | null => {
+    if (Array.isArray(v)) return v;
+    if (!v || typeof v !== 'object' || depth > 3 || seen.has(v)) return null;
+    seen.add(v);
+    const o = v as Record<string, unknown>;
+    for (const k of ['data', 'items', 'products', 'categories', 'results', 'records', 'rows', 'list']) {
+      if (k in o) {
+        const r = find(o[k], depth + 1);
+        if (r) return r;
+      }
+    }
+    return null;
+  };
+  return (find(body, 0) ?? []).filter((x): x is Record<string, unknown> => !!x && typeof x === 'object');
+}
+
+/** Pagination info wherever it sits in the reply. */
+function nextCursor(body: Record<string, unknown> | null): string | null {
+  if (!body) return null;
+  const d = (body.data && !Array.isArray(body.data) ? body.data : {}) as Record<string, unknown>;
+  const meta = (body.meta ?? d.meta ?? {}) as Record<string, unknown>;
+  const more = body.has_more ?? d.has_more ?? meta.has_more;
+  const next = body.next_cursor ?? d.next_cursor ?? meta.next_cursor;
+  return more !== false && typeof next === 'string' && next ? next : null;
+}
+
+const num = (...vals: unknown[]) => {
+  for (const v of vals) {
+    const n = typeof v === 'string' ? Number(v.replace(/[^\d.]/g, '')) : typeof v === 'number' ? v : NaN;
+    if (Number.isFinite(n)) return n;
+  }
+  return NaN;
+};
+
+/** One product in our shape, whatever field names JosixLog uses. */
+function normalise(p: Record<string, unknown>): JProduct | null {
+  const id = p.id ?? p.product_id ?? p.slug;
+  if (id == null) return null;
+  const cents = num(p.price_cents, p.amount_cents);
+  const naira = num(p.price, p.amount, p.selling_price, p.unit_price);
+  const price_cents = Number.isFinite(cents) ? cents : Number.isFinite(naira) ? Math.round(naira * 100) : NaN;
+  if (!Number.isFinite(price_cents)) return null;
+  const stock = num(p.stock_value, p.stock, p.available_stock, p.quantity, p.qty);
+  return {
+    id: id as string | number,
+    title: String(p.title ?? p.name ?? 'Product'),
+    description: String(p.description ?? p.details ?? ''),
+    category_id: Number.isFinite(num(p.category_id)) ? num(p.category_id) : undefined,
+    provider_category: typeof p.provider_category === 'string' ? p.provider_category : typeof p.category === 'string' ? p.category : undefined,
+    price_cents,
+    stock_value: Number.isFinite(stock) ? stock : 0,
+    is_out_of_stock: p.is_out_of_stock === true || p.in_stock === false,
+    is_active: p.is_active !== false && p.active !== false && p.status !== 'inactive',
+  };
+}
+
 type JProduct = { id: number | string; title?: string; description?: string; category_id?: number; provider_category?: string; price_cents?: number; stock_value?: number; is_out_of_stock?: boolean; is_active?: boolean };
 
 /** Platform icon for an imported product, guessed from its title or category. */
@@ -104,19 +163,33 @@ export async function syncJosix(): Promise<{ ok: true; added: number; updated: n
   // Their category names, to match your categories (Admin → Categories) by name
   const catRes = await call(cfg.apiKey, 'GET', '/categories');
   const theirCats = new Map<number, string>();
-  if (catRes.ok) for (const c of ((catRes.body?.data ?? []) as { id: number; name: string }[])) theirCats.set(c.id, c.name);
+  if (catRes.ok) for (const c of asList(catRes.body)) if (c.id != null && typeof c.name === 'string') theirCats.set(Number(c.id), c.name);
   const ourCats = await prisma.category.findMany({ select: { id: true, name: true } });
   const catByName = new Map(ourCats.map((c) => [c.name.toLowerCase(), c.id]));
 
   const products: JProduct[] = [];
   let cursor = '';
+  let r0Keys = '';
   for (let page = 0; page < 30; page++) {
     const r = await call(cfg.apiKey, 'GET', `/products?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
     if (!r.ok) return { ok: false, error: msg(r) };
-    products.push(...((r.body?.data ?? []) as JProduct[]));
-    const next = r.body?.next_cursor as string | null | undefined;
-    if (!r.body?.has_more || !next) break;
+    if (page === 0 && r.body) {
+      const d = r.body.data;
+      r0Keys = [...Object.keys(r.body), ...(d && typeof d === 'object' && !Array.isArray(d) ? Object.keys(d).map((k) => `data.${k}`) : [])].join(', ').slice(0, 200);
+    }
+    for (const raw of asList(r.body)) {
+      const p = normalise(raw);
+      if (p) products.push(p);
+    }
+    const next = nextCursor(r.body);
+    if (!next || next === cursor) break;
     cursor = next;
+  }
+
+  if (!products.length) {
+    const shape = r0Keys ? ` (reply had: ${r0Keys})` : '';
+    await saveJosixConfig({ ...cfg, lastSync: new Date().toISOString(), lastSyncNote: `0 products found${shape}` });
+    return { ok: false, error: `JosixLog sent no products we could read${shape}. Check your key has the catalog:read permission, then send a screenshot of this message to support.` };
   }
 
   const existing = await prisma.listing.findMany({

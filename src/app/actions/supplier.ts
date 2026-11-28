@@ -26,7 +26,13 @@ export async function saveSupplierSettings(_: FormState, fd: FormData): Promise<
 
 export async function syncSupplier(_: FormState): Promise<FormState> {
   await requireAdmin();
-  const r = await syncJosix();
+  let r: Awaited<ReturnType<typeof syncJosix>>;
+  try {
+    r = await syncJosix();
+  } catch (e) {
+    console.error('JosixLog sync failed', e);
+    return { error: 'Sync failed while reading JosixLog’s reply. Please send a screenshot of this to support.' };
+  }
   revalidatePath('/', 'layout');
   if (!r.ok) return { error: r.error };
   return { ok: `Synced ${r.total} products: ${r.added} new, ${r.updated} updated.` };
