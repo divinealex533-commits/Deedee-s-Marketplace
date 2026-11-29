@@ -195,3 +195,43 @@ export async function referredBy(c: GiveawayConfig, referrerId: string): Promise
     };
   });
 }
+
+/** Site-wide giveaway totals for the public page. Cached for a minute. */
+export const giveawayTotals = unstable_cache(
+  async () => {
+    const c = await getGiveawayConfig();
+    try {
+      const rows = await giveawayLeaderboard(c, 5000);
+      return {
+        counted: rows.reduce((a, r) => a + r.qualified, 0),
+        joined: rows.reduce((a, r) => a + r.invited, 0),
+        referrers: rows.length,
+        thirdPlace: rows[2]?.qualified ?? 0,
+        topCount: rows[0]?.qualified ?? 0,
+      };
+    } catch {
+      return { counted: 0, joined: 0, referrers: 0, thirdPlace: 0, topCount: 0 };
+    }
+  },
+  ['giveaway-totals'],
+  { tags: ['giveaway'], revalidate: 60 },
+);
+
+/** The friends one person referred during the giveaway: first name + initial and status only. */
+export async function myReferredFriends(c: GiveawayConfig, userId: string) {
+  const start = new Date(c.start);
+  const end = new Date(c.end);
+  const min = Math.round(c.minDeposit * 100);
+  const users = await prisma.user.findMany({
+    where: { referredById: userId, createdAt: { gte: start, lte: end } },
+    orderBy: { createdAt: 'desc' },
+    take: 300,
+    select: { id: true, name: true, createdAt: true, banned: true, deposits: { where: { status: 'APPROVED', createdAt: { gte: start, lte: end } }, select: { amount: true, approvedAmount: true } } },
+  });
+  return users.map((u) => {
+    const total = u.deposits.reduce((a, d) => a + (d.approvedAmount ?? d.amount), 0);
+    const removed = u.banned || c.excluded.includes(u.id);
+    const status: 'counted' | 'partial' | 'waiting' | 'removed' = removed ? 'removed' : total >= min ? 'counted' : total > 0 ? 'partial' : 'waiting';
+    return { id: u.id, name: reviewerName(u.name), joined: u.createdAt, status };
+  });
+}

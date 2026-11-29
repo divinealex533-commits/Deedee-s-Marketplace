@@ -226,3 +226,19 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .hero-blob { animation: none !important; }
 }
+
+/* Giveaway: falling confetti and gentle bob */
+@keyframes dd-fall {
+  0% { transform: translateY(-40px) rotate(0deg); opacity: 0; }
+  10% { opacity: 1; }
+  100% { transform: translateY(560px) rotate(540deg); opacity: 0; }
+}
+.dd-confetti { animation: dd-fall linear infinite; }
+@keyframes dd-bob { 0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)); } 50% { transform: translateY(-12px) rotate(var(--r, 0deg)); } }
+.dd-bob { animation: dd-bob 4.5s ease-in-out infinite; }
+@keyframes dd-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(252, 211, 77, 0.45); } 50% { box-shadow: 0 0 0 14px rgba(252, 211, 77, 0); } }
+.dd-glow { animation: dd-glow 2.4s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .dd-confetti { display: none; }
+  .dd-bob, .dd-glow { animation: none; }
+}
