@@ -20,7 +20,7 @@ import {
 export const metadata = {
   title: 'Referral Giveaway: win an iPhone 15',
   description: 'Refer friends to DeeDee’s Marketplace. Top 3 referrers win an iPhone 15, a website, and a mystery prize.',
-  openGraph: { images: ['/giveaway/deedees-giveaway-post.png'] },
+  openGraph: { images: ['/giveaway/deedees-giveaway-post.jpg'] },
 };
 
 const PLACE = ['1st', '2nd', '3rd'];
@@ -79,7 +79,6 @@ export default async function GiveawayPage() {
   const pct = mine ? Math.min(100, (mine.qualified / c.minReferrals) * 100) : 0;
   // Once qualified: how many more to pass the current 3rd place
   const toTop3 = mine && mine.qualified >= c.minReferrals && !(mine.rank && mine.rank <= 3) ? Math.max(0, totals.thirdPlace + 1 - mine.qualified) : 0;
-  const podium = [1, 0, 2]; // 2nd, 1st, 3rd
 
   // Progress ring geometry
   const R = 62;
@@ -137,18 +136,18 @@ export default async function GiveawayPage() {
               </div>
             </div>
 
-            {/* Podium */}
-            <div className="mx-auto grid w-full max-w-[440px] flex-[1_1_340px] grid-cols-3 items-end gap-2" aria-label="Prizes">
-              {podium.map((i) => (
-                <div key={i} className="flex flex-col items-center">
-                  <div className="mb-3 flex h-48 items-end justify-center"><PrizeArt i={i} big={i === 0} /></div>
-                  <div className={`w-full rounded-t-2xl border-x border-t text-center ${i === 0 ? 'dd-glow h-36 border-[#FCD34D] bg-[#FCD34D]/25' : i === 1 ? 'h-28 border-white/30 bg-white/15' : 'h-24 border-white/25 bg-white/10'}`}>
-                    <div className={`mx-auto -mt-5 flex h-10 w-10 items-center justify-center rounded-full font-display text-lg font-bold ${i === 0 ? 'bg-[#FCD34D] text-[#3A2A00]' : i === 1 ? 'bg-[#E5E7EB] text-[#1F2937]' : 'bg-[#F59E0B] text-[#3A1A00]'}`}>{i + 1}</div>
-                    <div className="mt-2 px-1 text-[11px] font-bold uppercase tracking-wide text-white/70">{PLACE[i]} prize</div>
-                    <div className="px-1 font-display text-[15px] font-bold leading-tight sm:text-base">{c.prizes[i]}</div>
-                  </div>
-                </div>
-              ))}
+            {/* Poster */}
+            <div className="relative mx-auto w-full max-w-[460px] flex-[1_1_340px]">
+              <div aria-hidden="true" className="absolute inset-6 rounded-[40px] bg-[#FCD34D]/30 blur-3xl" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/giveaway/deedees-giveaway-post.jpg"
+                alt={`${c.title}: 1st prize ${c.prizes[0]}, 2nd ${c.prizes[1]}, 3rd ${c.prizes[2]}`}
+                width={1122}
+                height={1402}
+                fetchPriority="high"
+                className="dd-glow relative w-full rounded-[28px] border-2 border-[#FCD34D]/60 shadow-2xl shadow-black/50"
+              />
             </div>
           </div>
         </div>
@@ -284,7 +283,10 @@ export default async function GiveawayPage() {
                   <span className={`rounded-full px-3 py-1 text-[12px] font-bold uppercase ${i === 0 ? 'bg-[#FCD34D] text-[#3A2A00]' : 'bg-accent/15 text-accent-text'}`}>{PLACE[i]} place</span>
                   <Icon className="h-6 w-6 text-accent-text" aria-hidden="true" />
                 </div>
-                <div className="relative my-6 flex h-40 items-center justify-center"><PrizeArt i={i} big /></div>
+                <div className={`theme-fixed relative my-5 flex h-52 items-center justify-center overflow-hidden rounded-3xl ${i === 0 ? 'bg-[radial-gradient(circle_at_50%_70%,#B7791F_0%,#3A2A00_45%,#140B2E_80%)]' : 'bg-[radial-gradient(circle_at_50%_70%,#5B45E0_0%,#2A1A8F_45%,#120B33_85%)]'}`}>
+                  <div aria-hidden="true" className={`absolute bottom-6 left-1/2 h-6 w-40 -translate-x-1/2 rounded-[50%] blur-md ${i === 0 ? 'bg-[#FCD34D]/60' : 'bg-[#A78BFA]/50'}`} />
+                  <div className="relative"><PrizeArt i={i} big /></div>
+                </div>
                 <h3 className="relative font-display text-2xl font-bold text-white">{p}</h3>
                 <p className="relative mt-1 text-[15px] text-muted">
                   {i === 0 ? 'Brand new, for the referrer with the most counted referrals.' : i === 1 ? 'A professional website for your business or brand, built by our team.' : 'A surprise prize, revealed when the winners are announced.'}
@@ -345,8 +347,8 @@ export default async function GiveawayPage() {
         <p className="mt-2 text-muted">Download, post on your status, TikTok or groups, and add your referral link in the caption.</p>
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
           {[
-            { src: '/giveaway/deedees-giveaway-post.png', label: 'Square post', note: 'WhatsApp, Telegram, Instagram', w: 1080, h: 1350 },
-            { src: '/giveaway/deedees-giveaway-story.png', label: 'Story / TikTok', note: 'Status, TikTok, Reels', w: 1080, h: 1920 },
+            { src: '/giveaway/deedees-giveaway-post.jpg', label: 'Square post', note: 'WhatsApp, Telegram, Instagram', w: 1122, h: 1402 },
+            { src: '/giveaway/deedees-giveaway-story.jpg', label: 'Story / TikTok', note: 'Status, TikTok, Reels', w: 1080, h: 1920 },
           ].map((p) => (
             <figure key={p.src} className="card overflow-hidden">
               {/* eslint-disable-next-line @next/next/no-img-element */}
