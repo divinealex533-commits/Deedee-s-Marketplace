@@ -23,20 +23,22 @@ export default function AvatarForm({ current, initials }: { current: string | nu
       </div>
       <div className="min-w-0 flex-[1_1_220px] space-y-3">
         <ActionForm action={uploadAvatar} compress="photo" submit="Save photo" pendingText="Uploading…" buttonClass="btn btn-primary w-full">
-          <label htmlFor="photo" className="btn btn-ghost w-full cursor-pointer">
-            <Camera className="h-4 w-4" aria-hidden="true" /> Choose a photo
-          </label>
-          <input
-            id="photo"
-            name="photo"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            className="sr-only"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              setPreview(f ? URL.createObjectURL(f) : null);
-            }}
-          />
+          {/* The real file input sits on top of the button (invisible), so a tap always opens the picker on iPhone */}
+          <div className="btn btn-ghost relative w-full overflow-hidden">
+            <Camera className="h-4 w-4" aria-hidden="true" /> {preview ? 'Choose another photo' : 'Choose a photo'}
+            <input
+              id="photo"
+              name="photo"
+              type="file"
+              accept="image/*"
+              aria-label="Choose a profile photo"
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                setPreview(f ? URL.createObjectURL(f) : null);
+              }}
+            />
+          </div>
           <p className="text-[13px] text-muted">JPG, PNG or WebP. Only you and the DeeDee’s team can see it.</p>
         </ActionForm>
         {current && !preview && (
