@@ -6,6 +6,7 @@ import ThemeToggle from './ThemeToggle';
 import { getSession } from '@/lib/auth';
 
 const links = [
+  { href: '/giveaway', label: '🏆 Giveaway' },
   { href: '/#how', label: 'How it works' },
   { href: '/#stock', label: 'Categories' },
   { href: '/#faq', label: 'FAQ' },

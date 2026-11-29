@@ -3,12 +3,13 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import {
-  CircleHelp, LayoutDashboard, LayoutGrid, LifeBuoy, LogIn, Menu, MessageCircle, Send, Sparkles, Store, UserPlus, X,
+  CircleHelp, Trophy, LayoutDashboard, LayoutGrid, LifeBuoy, LogIn, Menu, MessageCircle, Send, Sparkles, Store, UserPlus, X,
 } from 'lucide-react';
 import ThemeToggle from './ThemeToggle';
 import { site, telegramChannelLink, whatsappLink } from '@/lib/site';
 
 const LINKS = [
+  { href: '/giveaway', label: 'Giveaway: win an iPhone 15', note: 'Refer friends, top 3 win', icon: Trophy },
   { href: '/#how', label: 'How it works', note: '3 steps to your login', icon: Sparkles },
   { href: '/#stock', label: 'Categories', note: 'Instagram, TikTok, Gmail…', icon: LayoutGrid },
   { href: '/#sell', label: 'Become a seller', note: 'Open your own shop', icon: Store },

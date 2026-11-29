@@ -1,14 +1,15 @@
 import Link from 'next/link';
 import { unstable_cache } from 'next/cache';
 import {
-  ArrowRight, Check, ChevronDown, Landmark, LayoutGrid, Mail, MessageCircle, Send, ShieldCheck, Store, Wallet, Zap,
+  ArrowRight, Check, ChevronDown, Landmark, LayoutGrid, Mail, MessageCircle, Send, ShieldCheck, Store, Trophy, Wallet, Zap,
 } from 'lucide-react';
 import { prisma } from '@/lib/db';
 import { reviewAuthor } from '@/lib/reviews';
 import ReviewCarousel from '@/components/ReviewCarousel';
 import Stars from '@/components/Stars';
 import { PLATFORMS, site, telegramChannelLink, whatsappLink } from '@/lib/site';
-import { naira } from '@/lib/format';
+import { formatDate, naira } from '@/lib/format';
+import { getGiveawayConfig, giveawayPhase } from '@/lib/giveaway';
 import CategoryTile from '@/components/CategoryTile';
 import JustDelivered from '@/components/JustDelivered';
 import { PlatformTile } from '@/components/PlatformIcon';
@@ -81,7 +82,7 @@ const faqs = [
 ];
 
 export default async function HomePage() {
-  const { products, deals, categories, reviews, overall } = await getHomeData();
+  const [{ products, deals, categories, reviews, overall }, giveaway] = await Promise.all([getHomeData(), getGiveawayConfig()]);
   const shown: { name: string; emoji: string; stock: number }[] = (categories.length
     ? categories
     : POPULAR.slice(0, 8).map((name) => ({ name, emoji: '', stock: 0 }))).slice(0, 7);
@@ -171,6 +172,22 @@ export default async function HomePage() {
           ))}
         </ul>
       </section>
+
+      {/* ───────────── GIVEAWAY PROMO ───────────── */}
+      {giveaway.enabled && giveawayPhase(giveaway) !== 'ended' && (
+        <section aria-label="Referral giveaway" className="container-x pt-10">
+          <Link href="/giveaway" className="theme-fixed group relative flex flex-wrap items-center gap-5 overflow-hidden rounded-[28px] bg-gradient-to-br from-[#1E1466] via-[#3A22B8] to-accent p-6 text-white shadow-2xl shadow-accent/25 sm:p-8">
+            <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-12 h-52 w-52 rounded-full bg-[#FCD34D]/25 blur-3xl" />
+            <span className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-[#FCD34D] text-[#3A2A00]"><Trophy className="h-8 w-8" aria-hidden="true" /></span>
+            <div className="relative min-w-0 flex-[1_1_260px]">
+              <p className="text-[13px] font-bold uppercase tracking-wide text-[#FCD34D]">Referral giveaway</p>
+              <h2 className="mt-1 font-display text-[clamp(24px,3vw,32px)] font-bold leading-tight">Win an {giveaway.prizes[0]}, a website, or a mystery prize</h2>
+              <p className="mt-1 text-white/80">Refer friends who deposit {naira(giveaway.minDeposit * 100)}+. Top 3 referrers win. Ends {formatDate(new Date(giveaway.end))}.</p>
+            </div>
+            <span className="btn relative bg-white font-semibold text-[#2E1FA0] group-hover:bg-white/90">See how to win <ArrowRight className="h-4 w-4" aria-hidden="true" /></span>
+          </Link>
+        </section>
+      )}
 
       {/* ───────────── 2. CATEGORIES ───────────── */}
       <section id="stock" className="container-x scroll-mt-24 pt-20">

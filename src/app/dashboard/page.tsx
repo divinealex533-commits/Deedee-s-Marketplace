@@ -14,6 +14,7 @@ import CopyButton from '@/components/CopyButton';
 import { PlatformTile } from '@/components/PlatformIcon';
 import WelcomeToast from '@/components/WelcomeToast';
 import { getReferralConfig, getTelegramConfig } from '@/lib/settings';
+import { getGiveawayConfig, giveawayPhase, myGiveawayStats } from '@/lib/giveaway';
 import OrderCard from './OrderCard';
 
 export const metadata = { title: 'Dashboard' };
@@ -45,7 +46,9 @@ export default async function DashboardPage({
 }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const [telegram, referral] = await Promise.all([getTelegramConfig(), getReferralConfig()]);
+  const [telegram, referral, giveaway] = await Promise.all([getTelegramConfig(), getReferralConfig(), getGiveawayConfig()]);
+  const giveawayOn = giveaway.enabled && giveawayPhase(giveaway) === 'live';
+  const myGiveaway = giveawayOn ? await myGiveawayStats(giveaway, user.id).catch(() => null) : null;
   await autoCompleteOrders().catch(() => 0);
 
   const now = new Date();
@@ -312,6 +315,27 @@ export default async function DashboardPage({
             ))}
           </div>
         </section>
+      )}
+
+      {/* ── Giveaway progress ── */}
+      {giveawayOn && myGiveaway && (
+        <Link href="/giveaway" className="theme-fixed relative block overflow-hidden rounded-[24px] bg-gradient-to-br from-[#1E1466] via-[#3A22B8] to-accent p-5 text-white shadow-xl shadow-accent/20">
+          <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-[#FCD34D]/25 blur-2xl" />
+          <div className="relative flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[13px] font-semibold uppercase tracking-wide text-[#FCD34D]">🏆 Referral giveaway</p>
+              <p className="mt-1 font-display text-xl font-bold">Win an {giveaway.prizes[0]}</p>
+            </div>
+            <div className="shrink-0 text-right">
+              <div className="font-display text-2xl font-bold">{myGiveaway.qualified}<span className="text-base text-white/70"> / {giveaway.minReferrals}</span></div>
+              <div className="text-[12px] text-white/75">{myGiveaway.rank ? `You’re #${myGiveaway.rank}` : 'Counted referrals'}</div>
+            </div>
+          </div>
+          <div className="relative mt-4 h-2.5 overflow-hidden rounded-full bg-white/20" aria-hidden="true">
+            <div className="h-full rounded-full bg-[#FCD34D]" style={{ width: `${Math.min(100, (myGiveaway.qualified / giveaway.minReferrals) * 100)}%` }} />
+          </div>
+          <p className="relative mt-2 text-[13px] text-white/80">Friends who join with your link and deposit {naira(giveaway.minDeposit * 100)}+ count. Tap for details ›</p>
+        </Link>
       )}
 
       {/* ── Invite friends + Telegram ── */}
