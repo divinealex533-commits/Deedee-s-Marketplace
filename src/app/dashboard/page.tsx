@@ -16,6 +16,9 @@ import WelcomeToast from '@/components/WelcomeToast';
 import { getReferralConfig, getTelegramConfig } from '@/lib/settings';
 import { getGiveawayConfig, giveawayPhase, myGiveawayStats } from '@/lib/giveaway';
 import OrderCard from './OrderCard';
+import ModeSwitch from '@/components/ModeSwitch';
+import { currentMode } from '@/lib/mode';
+import { redirect } from 'next/navigation';
 
 export const metadata = { title: 'Dashboard' };
 
@@ -46,6 +49,8 @@ export default async function DashboardPage({
 }) {
   const user = await requireUser();
   const sp = await searchParams;
+  const mode = await currentMode(user);
+  if (mode === 'seller') redirect('/dashboard/seller');
   const [telegram, referral, giveaway] = await Promise.all([getTelegramConfig(), getReferralConfig(), getGiveawayConfig()]);
   const giveawayOn = giveaway.enabled && giveawayPhase(giveaway) === 'live';
   const myGiveaway = giveawayOn ? await myGiveawayStats(giveaway, user.id).catch(() => null) : null;
@@ -142,6 +147,8 @@ export default async function DashboardPage({
           <Link href="/dashboard/orders" className="badge bg-[#3D2E0A] text-warn">{awaiting} to check</Link>
         )}
       </section>
+
+      <ModeSwitch isSeller={user.accountType === 'SELLER'} mode={mode} />
 
       {/* ── Wallet card ── */}
       <section className="theme-fixed relative overflow-hidden rounded-[28px] bg-gradient-to-br from-accent via-[#5236D6] to-[#2A1A8F] p-6 text-white shadow-2xl shadow-accent/30 sm:p-8">

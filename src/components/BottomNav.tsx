@@ -13,14 +13,15 @@ const ITEMS = [
 ];
 
 /** Phone-only tab bar at the bottom of the customer dashboard. */
-export default function BottomNav() {
+export default function BottomNav({ home = '/dashboard' }: { home?: string }) {
   const path = usePathname();
+  const items = ITEMS.map((i) => (i.label === 'Home' ? { ...i, href: home } : i));
   return (
     <>
       <div aria-hidden="true" className="h-16 lg:hidden" />
       <nav aria-label="Dashboard" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-panel/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden print:hidden">
-        {ITEMS.map(({ href, label, icon: Icon, exact }) => {
-          const on = exact ? path === href : path.startsWith(href);
+        {items.map(({ href, label, icon: Icon, exact }) => {
+          const on = exact || href === home ? path === href : path.startsWith(href);
           return (
             <Link
               key={href}

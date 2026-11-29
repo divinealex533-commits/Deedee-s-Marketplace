@@ -8,6 +8,7 @@ import { getSellerConfig, sellerActive } from '@/lib/seller';
 import { site, whatsappLink } from '@/lib/site';
 import CopyButton from '@/components/CopyButton';
 import ActionForm from '@/components/ActionForm';
+import ModeSwitch from '@/components/ModeSwitch';
 import { becomeSeller, requestWithdrawal, savePayoutDetails, submitSellerPayment } from '@/app/actions/seller';
 
 export const metadata = { title: 'Seller hub' };
@@ -53,6 +54,7 @@ export default async function SellerHubPage() {
   }
 
   const active = sellerActive(user);
+  const modeSwitch = <ModeSwitch isSeller mode="seller" />;
   const [banks, payments, earnings, pendingSum, withdrawals, listingCount] = await Promise.all([
     prisma.bankAccount.findMany({ where: { active: true }, orderBy: { createdAt: 'asc' } }),
     prisma.sellerSubscription.findMany({
@@ -82,6 +84,7 @@ export default async function SellerHubPage() {
         <h1 className="font-display text-3xl font-bold text-white">Seller hub</h1>
         <p className="mt-1 text-muted">Your shop plan, earnings and withdrawals.</p>
       </div>
+      {modeSwitch}
 
       {/* ── Plan status ── */}
       <section aria-labelledby="plan" className="card p-6">

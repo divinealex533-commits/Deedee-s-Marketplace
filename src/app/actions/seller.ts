@@ -25,6 +25,9 @@ export async function becomeSeller(_: FormState): Promise<FormState> {
   const user = await requireUser();
   if (user.role === 'ADMIN') return { error: 'Admin accounts can’t be sellers.' };
   await prisma.user.update({ where: { id: user.id }, data: { accountType: 'SELLER' } });
+  const { cookies } = await import('next/headers');
+  const { MODE_COOKIE } = await import('@/lib/mode');
+  (await cookies()).set(MODE_COOKIE, 'seller', { path: '/', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax', httpOnly: true, secure: process.env.NODE_ENV === 'production' });
   revalidatePath('/dashboard', 'layout');
   return { ok: 'You’re now a seller. Pay your monthly plan below to open your shop.' };
 }

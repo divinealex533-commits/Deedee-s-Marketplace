@@ -5,6 +5,7 @@ import { requireUser } from '@/lib/auth';
 import { displayBalance } from '@/lib/displayBalance';
 import AnnouncementBar from '@/components/AnnouncementBar';
 import BottomNav from '@/components/BottomNav';
+import { currentMode } from '@/lib/mode';
 
 const items: NavItem[] = [
   { href: '/dashboard', label: 'Dashboard', icon: 'dashboard', exact: true },
@@ -19,19 +20,19 @@ const items: NavItem[] = [
 
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
   const user = await requireUser();
-  const sellerItems: NavItem[] =
-    user.accountType === 'SELLER'
-      ? [
-          { href: '/dashboard/seller', label: 'Seller hub', icon: 'shop', exact: true },
-          { href: '/dashboard/seller/listings', label: 'My listings', icon: 'tag' },
-        ]
-      : [];
-  const base = [items[0]!, ...sellerItems, ...items.slice(1)];
+  const mode = await currentMode(user);
+  // Seller mode puts the shop first; buyer mode is the normal shopping dashboard
+  const sellerNav: NavItem[] = [
+    { href: '/dashboard/seller', label: 'Seller hub', icon: 'shop', exact: true },
+    { href: '/dashboard/seller/listings', label: 'My listings', icon: 'tag' },
+    ...items.slice(1),
+  ];
+  const base = mode === 'seller' ? sellerNav : items;
   const nav = user.role === 'ADMIN' ? [...base, { href: '/admin', label: 'Admin', icon: 'pool' } as NavItem] : base;
   return (
-    <AppShell items={nav} user={user} balance={displayBalance(user)} badge={user.accountType === 'SELLER' ? 'Seller' : 'Buyer'} homeHref="/dashboard" banner={<AnnouncementBar />}>
+    <AppShell items={nav} user={user} balance={displayBalance(user)} badge={mode === 'seller' ? 'Seller' : 'Buyer'} homeHref={mode === 'seller' ? '/dashboard/seller' : '/dashboard'} banner={<AnnouncementBar />}>
       {children}
-      <BottomNav />
+      <BottomNav home={mode === 'seller' ? '/dashboard/seller' : '/dashboard'} />
     </AppShell>
   );
 }
