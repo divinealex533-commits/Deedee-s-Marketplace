@@ -11,7 +11,6 @@ import { PLATFORMS, site, telegramChannelLink, whatsappLink } from '@/lib/site';
 import { naira } from '@/lib/format';
 import { longDate, getGiveawayConfig, giveawayPhase } from '@/lib/giveaway';
 import CategoryTile from '@/components/CategoryTile';
-import JustDelivered from '@/components/JustDelivered';
 import { PlatformTile } from '@/components/PlatformIcon';
 
 // Numbers and stock refresh every 60 seconds: fast pages, quiet database.
@@ -89,7 +88,16 @@ export default async function HomePage() {
 
   return (
     <>
-      <JustDelivered />
+      {/* Slim giveaway bar */}
+      {giveaway.enabled && giveawayPhase(giveaway) === 'live' && (
+        <div className="container-x pt-3">
+          <Link href="/giveaway" className="theme-fixed group flex items-center gap-3 rounded-full bg-gradient-to-r from-[#1E1466] via-[#3A22B8] to-accent py-1.5 pl-1.5 pr-4 text-white shadow-lg shadow-accent/25">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FCD34D] text-[#3A2A00]"><Trophy className="h-4 w-4" aria-hidden="true" /></span>
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold">Win an {giveaway.prizes[0]}: refer friends, top 3 win</span>
+            <span className="flex shrink-0 items-center gap-1 text-sm font-bold text-[#FCD34D]">Join <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" aria-hidden="true" /></span>
+          </Link>
+        </div>
+      )}
 
       {/* ───────────── 1. HERO ───────────── */}
       <section id="home" className="relative overflow-hidden">
