@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, CalendarCheck, Clock, Landmark, Store, Wallet } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CalendarCheck, Clock, Landmark, Package, Store, TrendingUp, Users, Wallet } from 'lucide-react';
 import type { DepositStatus, EarningStatus, WithdrawalStatus } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
@@ -9,6 +9,9 @@ import { site, whatsappLink } from '@/lib/site';
 import CopyButton from '@/components/CopyButton';
 import ActionForm from '@/components/ActionForm';
 import ModeSwitch from '@/components/ModeSwitch';
+import { sellerStats } from '@/lib/sellerStats';
+import { PlatformTile } from '@/components/PlatformIcon';
+import Stars from '@/components/Stars';
 import { becomeSeller, requestWithdrawal, savePayoutDetails, saveShopSettings, submitSellerPayment } from '@/app/actions/seller';
 import { SITE_URL } from '@/lib/site';
 
@@ -56,7 +59,8 @@ export default async function SellerHubPage() {
 
   const active = sellerActive(user);
   const modeSwitch = <ModeSwitch isSeller mode="seller" />;
-  const [banks, payments, earnings, pendingSum, withdrawals, listingCount] = await Promise.all([
+  const [stats, banks, payments, earnings, pendingSum, withdrawals, listingCount] = await Promise.all([
+    sellerStats(user.id),
     prisma.bankAccount.findMany({ where: { active: true }, orderBy: { createdAt: 'asc' } }),
     prisma.sellerSubscription.findMany({
       where: { userId: user.id },
@@ -78,6 +82,13 @@ export default async function SellerHubPage() {
   const lastRejected = payments[0]?.status === 'REJECTED' ? payments[0] : null;
   const daysLeft = user.sellerUntil ? Math.ceil((user.sellerUntil.getTime() - Date.now()) / 86_400_000) : 0;
   const showPay = !waiting && (!active || daysLeft <= 7);
+  const maxDay = Math.max(1, ...stats.days.map((d) => d.gross));
+  const ORDER_BADGE: Record<string, [string, string]> = {
+    ESCROW: ['bg-[#3D2E0A] text-warn', 'Customer checking'],
+    COMPLETED: ['bg-[#0F3B2C] text-success', 'Completed'],
+    DISPUTED: ['bg-[#3A1520] text-danger', 'Problem reported'],
+    REFUNDED: ['bg-line text-soft', 'Refunded'],
+  };
 
   return (
     <>
@@ -217,6 +228,103 @@ export default async function SellerHubPage() {
           )}
         </section>
       )}
+
+      {/* ── Performance ── */}
+      <section aria-labelledby="perf" className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h2 id="perf" className="flex items-center gap-2 text-lg font-semibold text-white"><TrendingUp className="h-5 w-5 text-accent-text" aria-hidden="true" /> Your shop at a glance</h2>
+          <Link href="/dashboard/seller/customers" className="btn btn-ghost btn-sm"><Users className="h-4 w-4" aria-hidden="true" /> My customers ({stats.customers})</Link>
+        </div>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[
+            { label: 'Sales today', value: naira(stats.today.gross), sub: `${stats.today.count} order${stats.today.count === 1 ? '' : 's'}` },
+            { label: 'Last 7 days', value: naira(stats.week.gross), sub: `${stats.week.count} order${stats.week.count === 1 ? '' : 's'}` },
+            { label: 'Last 30 days', value: naira(stats.month.gross), sub: `${stats.month.count} order${stats.month.count === 1 ? '' : 's'}` },
+            { label: 'Total earned', value: naira(stats.earnedTotal), sub: 'Approved, all time' },
+          ].map((k) => (
+            <div key={k.label} className="rounded-2xl border border-line bg-gradient-to-br from-panel to-panel2 p-4">
+              <div className="text-[13px] text-muted">{k.label}</div>
+              <div className="mt-1 truncate font-display text-2xl font-bold text-white">{k.value}</div>
+              <div className="text-[12px] text-muted">{k.sub}</div>
+            </div>
+          ))}
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+          {/* 14-day chart */}
+          <div className="card min-w-0 p-5">
+            <div className="flex items-baseline justify-between"><h3 className="font-semibold text-white">Sales, last 14 days</h3><span className="text-[13px] text-muted">{naira(stats.days.reduce((a, d) => a + d.gross, 0))}</span></div>
+            <div className="mt-4 flex h-36 items-end gap-1.5" role="img" aria-label={`Daily sales for the last 14 days: ${stats.days.map((d) => `${d.label} ${naira(d.gross)}`).join(', ')}`}>
+              {stats.days.map((d, i) => (
+                <div key={d.label} className="flex h-full flex-1 flex-col justify-end" title={`${d.label}: ${naira(d.gross)} (${d.count})`}>
+                  <div className={`w-full rounded-t-md ${i === 13 ? 'bg-accent' : d.gross ? 'bg-accent/50' : 'bg-line'}`} style={{ height: `${Math.max(4, (d.gross / maxDay) * 100)}%` }} />
+                </div>
+              ))}
+            </div>
+            <div className="mt-1.5 flex justify-between text-[11px] text-muted"><span>{stats.days[0]!.label}</span><span>Today</span></div>
+          </div>
+
+          {/* Shop health */}
+          <div className="card grid grid-cols-2 gap-3 p-5">
+            <div className="rounded-xl bg-panel2 p-3"><Users className="h-5 w-5 text-accent-text" aria-hidden="true" /><div className="mt-1 font-display text-xl font-bold text-white">{stats.customers}</div><div className="text-[12px] text-muted">Customers · {stats.repeatCustomers} came back</div></div>
+            <div className="rounded-xl bg-panel2 p-3"><Package className="h-5 w-5 text-accent-text" aria-hidden="true" /><div className="mt-1 font-display text-xl font-bold text-white">{stats.productsLive}</div><div className="text-[12px] text-muted">Products live · {stats.stockTotal} in stock</div></div>
+            <div className="col-span-2 rounded-xl bg-panel2 p-3">
+              <div className="text-[12px] text-muted">Customer rating</div>
+              {stats.rating.count ? (
+                <div className="mt-1 flex items-center gap-2"><Stars value={stats.rating.avg} /><span className="font-semibold text-white">{stats.rating.avg.toFixed(1)}</span><span className="text-[12px] text-muted">from {stats.rating.count} review{stats.rating.count === 1 ? '' : 's'}</span></div>
+              ) : (
+                <div className="mt-1 text-sm text-soft">No reviews yet</div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {stats.lowStock.length > 0 && (
+          <div className="rounded-2xl border border-warn/40 bg-[#3D2E0A]/40 p-4">
+            <p className="flex items-center gap-2 font-semibold text-warn"><AlertTriangle className="h-4 w-4" aria-hidden="true" /> Running low: restock so you don’t miss sales</p>
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {stats.lowStock.slice(0, 6).map((l) => (
+                <li key={l.id}><Link href="/dashboard/seller/listings" className="inline-flex items-center gap-2 rounded-full border border-line2 bg-panel px-3 py-1.5 text-sm text-soft hover:border-accent"><span className="max-w-[180px] truncate">{l.title}</span><span className={`font-bold ${l._count.credentials ? 'text-warn' : 'text-danger'}`}>{l._count.credentials ? `${l._count.credentials} left` : 'Sold out'}</span></Link></li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="card min-w-0 p-5">
+            <h3 className="font-semibold text-white">Recent orders</h3>
+            {stats.recent.length ? (
+              <ul className="mt-3 space-y-2">
+                {stats.recent.map((o) => (
+                  <li key={o.id} className="flex items-center gap-3 rounded-xl border border-line bg-panel2 p-2.5">
+                    <PlatformTile platform={o.platform} size={36} />
+                    <div className="min-w-0 flex-1"><div className="truncate text-sm font-medium text-white">{o.title}</div><div className="text-[12px] text-muted">{o.customer} · {formatDate(o.at)}</div></div>
+                    <div className="text-right"><div className="text-sm font-semibold text-white">{naira(o.amount)}</div><span className={`badge ${ORDER_BADGE[o.status]?.[0] ?? ''}`}>{ORDER_BADGE[o.status]?.[1] ?? o.status}</span></div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-3 text-sm text-muted">No orders in the last 30 days. Share your shop link to get your first sale!</p>
+            )}
+          </div>
+          <div className="card min-w-0 p-5">
+            <h3 className="font-semibold text-white">Best sellers (30 days)</h3>
+            {stats.top.length ? (
+              <ol className="mt-3 space-y-2">
+                {stats.top.map((t, i) => (
+                  <li key={t.id} className="flex items-center gap-3 rounded-xl border border-line bg-panel2 p-2.5">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent/15 font-bold text-accent-text">{i + 1}</span>
+                    <div className="min-w-0 flex-1"><div className="truncate text-sm font-medium text-white">{t.title}</div><div className="text-[12px] text-muted">{t.count} sold</div></div>
+                    <div className="text-sm font-semibold text-white">{naira(t.gross)}</div>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="mt-3 text-sm text-muted">Your best-selling products will show here.</p>
+            )}
+          </div>
+        </div>
+      </section>
 
       {/* ── Earnings ── */}
       <div className="grid gap-4 sm:grid-cols-3">

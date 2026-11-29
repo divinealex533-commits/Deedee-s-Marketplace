@@ -25,6 +25,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const sellerNav: NavItem[] = [
     { href: '/dashboard/seller', label: 'Seller hub', icon: 'shop', exact: true },
     { href: '/dashboard/seller/listings', label: 'My listings', icon: 'tag' },
+    { href: '/dashboard/seller/customers', label: 'My customers', icon: 'users' },
     ...items.slice(1),
   ];
   const base = mode === 'seller' ? sellerNav : items;
