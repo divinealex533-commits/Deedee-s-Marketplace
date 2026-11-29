@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowRight, Gift, Globe, Share2, Smartphone, Trophy, UserPlus, Wallet } from 'lucide-react';
+import { ArrowRight, Download, Gift, Globe, Share2, Smartphone, Trophy, UserPlus, Wallet } from 'lucide-react';
 import { prisma } from '@/lib/db';
 import { getSession } from '@/lib/auth';
 import { naira } from '@/lib/format';
@@ -149,6 +149,28 @@ export default async function GiveawayPage() {
         ) : (
           <p className="card mt-6 p-8 text-center text-muted">No one on the board yet. Share your link and be the first!</p>
         )}
+      </section>
+
+      {/* ── Share kit ── */}
+      <section className="container-x pt-16">
+        <p className="eyebrow mb-3">Share kit</p>
+        <h2 className="h-section">Posters to share</h2>
+        <p className="mt-2 text-muted">Download, post on your status, TikTok or groups, and add your referral link in the caption.</p>
+        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          {[
+            { src: '/giveaway/deedees-giveaway-post.png', label: 'Square post', note: 'WhatsApp, Telegram, Instagram', w: 1080, h: 1350 },
+            { src: '/giveaway/deedees-giveaway-story.png', label: 'Story / TikTok', note: 'Status, TikTok, Reels', w: 1080, h: 1920 },
+          ].map((p) => (
+            <figure key={p.src} className="card overflow-hidden">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={p.src} alt={`DeeDee’s referral giveaway poster (${p.label.toLowerCase()})`} width={p.w} height={p.h} loading="lazy" className="max-h-[420px] w-full bg-panel2 object-contain" />
+              <figcaption className="flex items-center justify-between gap-3 p-4">
+                <span><span className="block font-semibold text-white">{p.label}</span><span className="text-[13px] text-muted">{p.note}</span></span>
+                <a href={p.src} download className="btn btn-primary btn-sm"><Download className="h-4 w-4" aria-hidden="true" /> Download</a>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
       </section>
 
       {/* ── Rules ── */}
