@@ -3,11 +3,11 @@ import { notFound } from 'next/navigation';
 import { ArrowRight, Gift, Globe, Share2, Smartphone, Trophy, UserPlus, Wallet } from 'lucide-react';
 import { prisma } from '@/lib/db';
 import { getSession } from '@/lib/auth';
-import { formatDate, naira } from '@/lib/format';
+import { naira } from '@/lib/format';
 import { SITE_URL, telegramChannelLink } from '@/lib/site';
 import CopyButton from '@/components/CopyButton';
 import GiveawayCountdown from '@/components/GiveawayCountdown';
-import { getGiveawayConfig, giveawayPhase, myGiveawayStats, publicLeaderboard } from '@/lib/giveaway';
+import { longDate, getGiveawayConfig, giveawayPhase, myGiveawayStats, publicLeaderboard } from '@/lib/giveaway';
 
 export const revalidate = 60;
 export const metadata = {
@@ -156,7 +156,7 @@ export default async function GiveawayPage() {
         <div className="card p-6 sm:p-8">
           <h2 className="font-display text-2xl font-bold text-white">Rules</h2>
           <ul className="mt-4 list-disc space-y-2 pl-5 text-[15px] text-soft marker:text-accent-text">
-            <li>Runs from {formatDate(new Date(c.start))} to {formatDate(new Date(c.end))} (Lagos time).</li>
+            <li>Runs from {longDate(c.start)} to {longDate(c.end)} (Lagos time).</li>
             <li>A referral counts when your friend signs up with your link during the giveaway and their approved deposits during the giveaway add up to at least {min}.</li>
             <li>You need at least {c.minReferrals} counted referrals to qualify. The 3 qualified referrers with the most counted referrals win: 1st {c.prizes[0]}, 2nd {c.prizes[1]}, 3rd {c.prizes[2]}. Ties go to the higher total deposited by referrals.</li>
             <li>Every referral is checked. Fake accounts, self-referrals (signing up yourself or paying for your own referrals), and duplicate or banned accounts are removed and can disqualify the referrer.</li>

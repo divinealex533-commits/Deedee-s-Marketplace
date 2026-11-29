@@ -49,6 +49,11 @@ export async function saveGiveawayConfig(c: GiveawayConfig) {
   await prisma.setting.upsert({ where: { key: 'giveaway' }, create: { key: 'giveaway', value }, update: { value } });
 }
 
+/** "31 March 2027" in Lagos time */
+export function longDate(iso: string) {
+  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Lagos' });
+}
+
 export type GiveawayPhase = 'upcoming' | 'live' | 'ended';
 export function giveawayPhase(c: GiveawayConfig, now = new Date()): GiveawayPhase {
   if (now < new Date(c.start)) return 'upcoming';

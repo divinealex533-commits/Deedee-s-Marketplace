@@ -4,7 +4,7 @@ import { prisma } from '@/lib/db';
 import { requireAdmin } from '@/lib/auth';
 import { formatDate, naira } from '@/lib/format';
 import ActionForm from '@/components/ActionForm';
-import { getGiveawayConfig, giveawayLeaderboard, giveawayPhase, referredBy } from '@/lib/giveaway';
+import { longDate, getGiveawayConfig, giveawayLeaderboard, giveawayPhase, referredBy } from '@/lib/giveaway';
 import { saveGiveawaySettings, toggleGiveawayExclude } from '@/app/actions/giveaway';
 
 export const metadata = { title: 'Giveaway' };
@@ -45,7 +45,7 @@ export default async function GiveawayAdminPage({ searchParams }: { searchParams
         <div>
           <h1 className="flex items-center gap-2 font-display text-3xl font-bold text-white"><Gift className="h-7 w-7 text-accent-text" aria-hidden="true" /> Giveaway checker</h1>
           <p className="mt-1 text-muted">
-            A referral counts when the friend signs up with the link between {formatDate(new Date(c.start))} and {formatDate(new Date(c.end))}, and deposits at least {naira(c.minDeposit * 100)} in that time. {c.minReferrals} counted referrals to qualify; top 3 win.
+            A referral counts when the friend signs up with the link between {longDate(c.start)} and {longDate(c.end)}, and deposits at least {naira(c.minDeposit * 100)} in that time. {c.minReferrals} counted referrals to qualify; top 3 win.
           </p>
         </div>
         <div className="flex gap-2">

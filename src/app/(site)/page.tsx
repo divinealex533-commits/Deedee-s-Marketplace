@@ -8,8 +8,8 @@ import { reviewAuthor } from '@/lib/reviews';
 import ReviewCarousel from '@/components/ReviewCarousel';
 import Stars from '@/components/Stars';
 import { PLATFORMS, site, telegramChannelLink, whatsappLink } from '@/lib/site';
-import { formatDate, naira } from '@/lib/format';
-import { getGiveawayConfig, giveawayPhase } from '@/lib/giveaway';
+import { naira } from '@/lib/format';
+import { longDate, getGiveawayConfig, giveawayPhase } from '@/lib/giveaway';
 import CategoryTile from '@/components/CategoryTile';
 import JustDelivered from '@/components/JustDelivered';
 import { PlatformTile } from '@/components/PlatformIcon';
@@ -182,7 +182,7 @@ export default async function HomePage() {
             <div className="relative min-w-0 flex-[1_1_260px]">
               <p className="text-[13px] font-bold uppercase tracking-wide text-[#FCD34D]">Referral giveaway</p>
               <h2 className="mt-1 font-display text-[clamp(24px,3vw,32px)] font-bold leading-tight">Win an {giveaway.prizes[0]}, a website, or a mystery prize</h2>
-              <p className="mt-1 text-white/80">Refer friends who deposit {naira(giveaway.minDeposit * 100)}+. Top 3 referrers win. Ends {formatDate(new Date(giveaway.end))}.</p>
+              <p className="mt-1 text-white/80">Refer friends who deposit {naira(giveaway.minDeposit * 100)}+. Top 3 referrers win. Ends {longDate(giveaway.end)}.</p>
             </div>
             <span className="btn relative bg-white font-semibold text-[#2E1FA0] group-hover:bg-white/90">See how to win <ArrowRight className="h-4 w-4" aria-hidden="true" /></span>
           </Link>
