@@ -4,6 +4,7 @@ import type { NavItem } from '@/components/SideNav';
 import { requireUser } from '@/lib/auth';
 import { displayBalance } from '@/lib/displayBalance';
 import AnnouncementBar from '@/components/AnnouncementBar';
+import BottomNav from '@/components/BottomNav';
 
 const items: NavItem[] = [
   { href: '/dashboard', label: 'Dashboard', icon: 'dashboard', exact: true },
@@ -30,6 +31,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   return (
     <AppShell items={nav} user={user} balance={displayBalance(user)} badge={user.accountType === 'SELLER' ? 'Seller' : 'Buyer'} homeHref="/dashboard" banner={<AnnouncementBar />}>
       {children}
+      <BottomNav />
     </AppShell>
   );
 }

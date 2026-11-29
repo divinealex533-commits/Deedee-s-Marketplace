@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { ArrowLeft, Bot, ChevronRight, Megaphone, MessageCircle, X } from 'lucide-react';
 import { SiTelegram, SiWhatsapp } from 'react-icons/si';
 import { site, telegramLink, tgLink, whatsappLink } from '@/lib/site';
@@ -11,6 +12,7 @@ import { site, telegramLink, tgLink, whatsappLink } from '@/lib/site';
  */
 export default function WhatsAppFloat({ channel = '', bot = '' }: { channel?: string; bot?: string }) {
   const [open, setOpen] = useState(false);
+  const inDashboard = (usePathname() ?? '').startsWith('/dashboard');
   const [view, setView] = useState<'main' | 'telegram'>('main');
   const box = useRef<HTMLDivElement>(null);
 
@@ -38,7 +40,7 @@ export default function WhatsAppFloat({ channel = '', bot = '' }: { channel?: st
   const iconBox = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl';
 
   return (
-    <div ref={box} className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-3 print:hidden">
+    <div ref={box} className={`fixed right-5 z-50 ${inDashboard ? 'bottom-[88px] lg:bottom-5' : 'bottom-5'} flex flex-col items-end gap-3 print:hidden`}>
       {open && (
         <div
           id="help-menu"

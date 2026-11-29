@@ -10,6 +10,7 @@ import Stars from '@/components/Stars';
 import { PLATFORMS, site, telegramChannelLink, whatsappLink } from '@/lib/site';
 import { naira } from '@/lib/format';
 import CategoryTile from '@/components/CategoryTile';
+import JustDelivered from '@/components/JustDelivered';
 import { PlatformTile } from '@/components/PlatformIcon';
 
 // Numbers and stock refresh every 60 seconds: fast pages, quiet database.
@@ -87,6 +88,8 @@ export default async function HomePage() {
 
   return (
     <>
+      <JustDelivered />
+
       {/* ───────────── 1. HERO ───────────── */}
       <section id="home" className="relative overflow-hidden">
         <div aria-hidden="true" className="auth-grid pointer-events-none absolute inset-0" />
