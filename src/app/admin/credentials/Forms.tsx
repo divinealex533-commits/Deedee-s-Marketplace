@@ -7,9 +7,12 @@ import FormMessage from '@/components/FormMessage';
 import PasswordInput from '@/components/PasswordInput';
 import SubmitButton from '@/components/SubmitButton';
 import { compressField, useActionForm } from '@/components/useActionForm';
+import type { FormState } from '@/app/actions/types';
 import { PLATFORMS } from '@/lib/site';
 import CategoryInput from './CategoryInput';
 import CategorySelect from '@/components/CategorySelect';
+
+type Act = (prev: FormState, fd: FormData) => Promise<FormState>;
 
 export function CreateListingForm({ categories = PLATFORMS, groups = [] }: { categories?: readonly string[]; groups?: { id: string; name: string; emoji: string }[] }) {
   const { state, pending, onSubmit, ref } = useActionForm(createListing, { resetOnOk: true, transform: compressField('image') });
@@ -52,8 +55,8 @@ function ListingSelect({ listings, defaultListing, id }: { listings: { id: strin
   );
 }
 
-function SingleForm({ listings, defaultListing }: { listings: { id: string; label: string }[]; defaultListing?: string }) {
-  const { state, pending, onSubmit, ref } = useActionForm(addCredential);
+function SingleForm({ listings, defaultListing, action = addCredential }: { listings: { id: string; label: string }[]; defaultListing?: string; action?: Act }) {
+  const { state, pending, onSubmit, ref } = useActionForm(action);
   // Each row is one credential; "Add another credential" opens a new row.
   const [rows, setRows] = useState<number[]>([0]);
   const [nextId, setNextId] = useState(1);
@@ -143,8 +146,8 @@ function parseBulk(text: string) {
   return { items, bad };
 }
 
-function BulkForm({ listings, defaultListing }: { listings: { id: string; label: string }[]; defaultListing?: string }) {
-  const { state, pending, onSubmit } = useActionForm(addBulk);
+function BulkForm({ listings, defaultListing, action = addBulk }: { listings: { id: string; label: string }[]; defaultListing?: string; action?: Act }) {
+  const { state, pending, onSubmit } = useActionForm(action);
   const [text, setText] = useState('');
   const { items, bad } = parseBulk(text);
   const count = items.length;
@@ -255,7 +258,18 @@ function BulkForm({ listings, defaultListing }: { listings: { id: string; label:
   );
 }
 
-export function AddCredentialForms({ listings, defaultListing }: { listings: { id: string; label: string }[]; defaultListing?: string }) {
+export function AddCredentialForms({
+  listings,
+  defaultListing,
+  singleAction,
+  bulkAction,
+}: {
+  listings: { id: string; label: string }[];
+  defaultListing?: string;
+  /** Sellers pass their own actions (only their listings); admin uses the defaults */
+  singleAction?: Act;
+  bulkAction?: Act;
+}) {
   const [tab, setTab] = useState<'single' | 'bulk'>('single');
   const tabCls = (on: boolean) =>
     `rounded-lg px-4 py-2 text-sm font-semibold transition ${on ? 'bg-accent text-white' : 'text-soft hover:text-white'}`;
@@ -266,9 +280,9 @@ export function AddCredentialForms({ listings, defaultListing }: { listings: { i
         <button type="button" role="tab" aria-selected={tab === 'bulk'} onClick={() => setTab('bulk')} className={tabCls(tab === 'bulk')}>Add multiple</button>
       </div>
       {tab === 'single' ? (
-        <SingleForm listings={listings} defaultListing={defaultListing} />
+        <SingleForm listings={listings} defaultListing={defaultListing} action={singleAction} />
       ) : (
-        <BulkForm listings={listings} defaultListing={defaultListing} />
+        <BulkForm listings={listings} defaultListing={defaultListing} action={bulkAction} />
       )}
     </>
   );

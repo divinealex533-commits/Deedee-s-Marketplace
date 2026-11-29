@@ -8,7 +8,8 @@ import { getSellerConfig, sellerActive } from '@/lib/seller';
 import ActionForm from '@/components/ActionForm';
 import CategorySelect from '@/components/CategorySelect';
 import { PlatformTile } from '@/components/PlatformIcon';
-import { addSellerStock, clearSellerStock, createSellerListing, editSellerListing } from '@/app/actions/seller';
+import { addSellerBulk, addSellerCredential, clearSellerStock, createSellerListing, editSellerListing } from '@/app/actions/seller';
+import { AddCredentialForms } from '@/app/admin/credentials/Forms';
 
 export const metadata = { title: 'My listings' };
 export const dynamic = 'force-dynamic';
@@ -56,7 +57,7 @@ export default async function SellerListingsPage() {
       {active && (
         <div className="flex flex-wrap gap-5">
           <section aria-labelledby="new" className="card min-w-0 flex-[1_1_320px] p-6">
-            <h2 id="new" className="mb-4 text-lg font-semibold text-white">1. New listing</h2>
+            <h2 id="new" className="mb-4 text-lg font-semibold text-white">{listings.length ? 'Create a new product' : '1. New listing'}</h2>
             <ActionForm action={createSellerListing} compress="image" resetOnOk submit="Create listing" pendingText="Creating…">
               <div className="grid gap-4 sm:grid-cols-2">
                 <CategoryField id="new-cat" categories={categories} />
@@ -81,24 +82,17 @@ export default async function SellerListingsPage() {
             </ActionForm>
           </section>
 
-          <section aria-labelledby="stock" className="card min-w-0 flex-[1_1_380px] p-6">
-            <h2 id="stock" className="mb-4 text-lg font-semibold text-white">2. Add stock</h2>
+          <section aria-labelledby="stock" className={`card min-w-0 flex-[1_1_380px] p-6 ${listings.length ? 'order-first' : ''}`}>
+            <h2 id="stock" className="text-lg font-semibold text-white">{listings.length ? 'Add stock (the accounts customers get)' : '2. Add stock'}</h2>
+            <p className="mb-4 mt-1 text-sm text-muted">The login, password and details are locked. Customers only see them in My orders after they pay. Before buying, they only see the preview you add.</p>
             {listings.length ? (
-              <ActionForm action={addSellerStock} resetOnOk submit="Add to listing" pendingText="Adding…">
-                <div>
-                  <label htmlFor="stock-listing" className="label">Listing</label>
-                  <select id="stock-listing" name="listingId" required className="input">
-                    {listings.map((l) => <option key={l.id} value={l.id}>{l.title} ({naira(l.price)})</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="stock-text" className="label">Accounts, one per line</label>
-                  <textarea id="stock-text" name="text" rows={7} required className="input font-mono text-sm" placeholder={'login:password\nlogin:password:notes\nlogin:password https://profile-link'} />
-                  <p className="mt-1.5 text-[13px] text-muted">Format: login:password (add :notes if needed). A link on the line becomes the preview customers can open.</p>
-                </div>
-              </ActionForm>
+              <AddCredentialForms
+                listings={listings.map((l) => ({ id: l.id, label: `${l.title} (${naira(l.price)} · ${l._count.credentials} in stock)` }))}
+                singleAction={addSellerCredential}
+                bulkAction={addSellerBulk}
+              />
             ) : (
-              <p className="text-muted">Create a listing first.</p>
+              <p className="rounded-xl border border-dashed border-line2 p-5 text-center text-muted">Create your first product, then add its accounts here.</p>
             )}
           </section>
         </div>

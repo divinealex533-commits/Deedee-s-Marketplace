@@ -230,3 +230,83 @@ export async function saveShopSettings(_: FormState, fd: FormData): Promise<Form
   revalidatePath(`/shop/${wanted}`);
   return { ok: `Saved. Your shop link is deedeesmarketplace.org/shop/${wanted}` };
 }
+
+// ── Stock, same forms as the admin pool (single + multiple, with previews) ───
+
+function cleanUrl(raw: string): string | null {
+  const v = raw.trim();
+  if (!v) return null;
+  try {
+    const u = new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`);
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.toString().slice(0, 500) : null;
+  } catch {
+    return null;
+  }
+}
+/** Preview can be a web link or plain text such as a number or ID. */
+function cleanPreview(raw: string): string | null {
+  const v = raw.trim();
+  if (!v) return null;
+  const looksLikeLink = /^https?:\/\//i.test(v) || /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(v);
+  return looksLikeLink ? cleanUrl(v) ?? v.slice(0, 300) : v.slice(0, 300);
+}
+
+async function ownListing(fd: FormData) {
+  const user = await requireSeller();
+  if (!sellerActive(user)) return { error: 'Renew your monthly plan to add stock.' as const };
+  const listingId = String(fd.get('listingId') ?? '');
+  const own = await prisma.listing.findFirst({ where: { id: listingId, sellerId: user.id }, select: { id: true, title: true } });
+  if (!own) return { error: 'Choose one of your listings.' as const };
+  return { own };
+}
+
+export async function addSellerCredential(_: FormState, fd: FormData): Promise<FormState> {
+  const r = await ownListing(fd);
+  if ('error' in r) return { error: r.error };
+  const all = (k: string) => fd.getAll(k).map((v) => String(v));
+  const logins = all('login'), passwords = all('password'), notesAll = all('notes'), previews = all('previewUrl');
+  const rows: { listingId: string; login: string; previewUrl: string | null; secretEnc: string }[] = [];
+  for (let i = 0; i < logins.length; i++) {
+    const login = (logins[i] ?? '').trim();
+    const password = passwords[i] ?? '';
+    if (!login && !password) continue;
+    if (!login || !password) return { error: `Credential ${i + 1}: enter both the login and the password.` };
+    rows.push({ listingId: r.own.id, login: login.slice(0, 300), previewUrl: cleanPreview(previews[i] ?? ''), secretEnc: encryptSecret({ password, notes: (notesAll[i] ?? '').trim().slice(0, 2000) }) });
+  }
+  if (!rows.length) return { error: 'Enter the login and password.' };
+  if (rows.length > 200) return { error: 'Add at most 200 at a time here, or use “Add multiple”.' };
+  await prisma.credential.createMany({ data: rows });
+  revalidatePath('/dashboard', 'layout');
+  await announceStock(r.own.id, rows.length);
+  return { ok: rows.length === 1 ? `Added “${rows[0]!.login}” to “${r.own.title}”.` : `Added ${rows.length} to “${r.own.title}”.` };
+}
+
+export async function addSellerBulk(_: FormState, fd: FormData): Promise<FormState> {
+  const r = await ownListing(fd);
+  if ('error' in r) return { error: r.error };
+  let split: { login?: unknown; password?: unknown; notes?: unknown; preview?: unknown }[] = [];
+  try {
+    const raw = String(fd.get('rows') ?? '');
+    if (raw) split = JSON.parse(raw);
+  } catch {
+    split = [];
+  }
+  if (!Array.isArray(split) || !split.length) {
+    // Fallback: the text box itself (login:password[:notes], a link becomes the preview)
+    return addSellerStock(_, fd);
+  }
+  if (split.length > 2000) return { error: 'Add at most 2,000 at a time.' };
+  let bad = 0;
+  const rows: { listingId: string; login: string; previewUrl: string | null; secretEnc: string }[] = [];
+  for (const it of split) {
+    const login = String(it.login ?? '').trim();
+    const password = String(it.password ?? '');
+    if (!login || !password) { bad++; continue; }
+    rows.push({ listingId: r.own.id, login: login.slice(0, 300), previewUrl: cleanPreview(String(it.preview ?? '')), secretEnc: encryptSecret({ password, notes: String(it.notes ?? '').trim().slice(0, 2000) }) });
+  }
+  if (rows.length) await prisma.credential.createMany({ data: rows });
+  revalidatePath('/dashboard', 'layout');
+  await announceStock(r.own.id, rows.length);
+  const msg = `Added ${rows.length} to “${r.own.title}”.` + (bad ? ` ${bad} skipped (missing login or password).` : '');
+  return rows.length ? { ok: msg } : { error: 'Nothing was added. Use one login:password per line.' };
+}
