@@ -247,14 +247,14 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
             <h2 id="low" className="text-lg font-semibold text-white">Running low</h2>
             <Link href="/admin/credentials" className="btn btn-primary btn-sm"><Plus className="h-4 w-4" aria-hidden="true" /> Add stock</Link>
           </div>
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {running.slice(0, 8).map((l) => {
               const n = l._count.credentials;
               return (
-                <li key={l.id}>
+                <li key={l.id} className="min-w-0">
                   <Link href={`/admin/credentials?listing=${l.id}`} className="block rounded-xl border border-line bg-panel2 p-3 transition hover:border-line2">
                     <div className="flex items-center justify-between gap-3 text-sm">
-                      <span className="truncate font-medium text-white">{l.title}</span>
+                      <span className="min-w-0 truncate font-medium text-white">{l.title}</span>
                       <span className={`shrink-0 font-semibold ${n ? 'text-warn' : 'text-danger'}`}>{n ? `${n} left` : 'Sold out'}</span>
                     </div>
                     <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true">

@@ -242,3 +242,6 @@ body {
   .dd-confetti { display: none; }
   .dd-bob, .dd-glow { animation: none; }
 }
+
+/* A long word or link inside a grid item can never push the page wider than the screen */
+.grid > * { min-width: 0; }
