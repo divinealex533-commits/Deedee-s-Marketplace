@@ -151,10 +151,10 @@ export default async function DashboardPage({
           </div>
           <p className="mt-2 font-display text-[clamp(38px,7vw,56px)] font-bold leading-none tracking-tight">{naira(balance)}</p>
           <div className="mt-5 grid grid-cols-2 gap-3 sm:max-w-md">
-            <Link href="/dashboard/wallet" className="btn bg-white font-semibold text-[#2A1A8F] hover:bg-white/90">
+            <Link href="/dashboard/wallet" className="btn whitespace-nowrap bg-white px-3 font-semibold text-[#2A1A8F] hover:bg-white/90">
               <Wallet className="h-4 w-4" aria-hidden="true" /> Fund wallet
             </Link>
-            <Link href="/dashboard/marketplace" className="btn border border-white/40 bg-white/10 font-semibold text-white hover:bg-white/20">
+            <Link href="/dashboard/marketplace" className="btn whitespace-nowrap border border-white/40 bg-white/10 px-3 font-semibold text-white hover:bg-white/20">
               Shop now <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
@@ -315,8 +315,8 @@ export default async function DashboardPage({
       )}
 
       {/* ── Invite friends + Telegram ── */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section aria-labelledby="invite" className="card p-5">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
+        <section aria-labelledby="invite" className="card min-w-0 p-5">
           <div className="flex items-center justify-between gap-3">
             <h2 id="invite" className="font-semibold text-white">Invite friends, earn rewards</h2>
             <span className="text-sm font-semibold text-accent-text">{referrals} joined</span>

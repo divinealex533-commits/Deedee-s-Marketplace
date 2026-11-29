@@ -27,7 +27,7 @@ export default function AppShell({
 }) {
   const walletHref = '/dashboard/wallet';
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row">
+    <div className="flex min-h-screen flex-col overflow-x-clip lg:flex-row">
       <aside className="relative flex flex-col gap-6 border-b border-line bg-gradient-to-b from-panel2 to-ink p-4 lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0 lg:gap-8 lg:border-b-0 lg:border-r lg:p-5">
         <div className="flex items-center justify-between px-2">
           <Logo href={homeHref} />
@@ -70,7 +70,7 @@ export default function AppShell({
           </Link>
           <span className="lg:hidden"><LogoutButton compact /></span>
         </header>
-        <main className="relative space-y-7 px-5 py-8 sm:px-8 lg:px-10">
+        <main className="relative min-w-0 space-y-7 overflow-x-clip px-5 py-8 sm:px-8 lg:px-10">
           <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-[radial-gradient(600px_circle_at_80%_0%,rgba(98,70,234,0.12),transparent_70%)]" />
           <div className="relative space-y-7">{children}</div>
         </main>
