@@ -127,9 +127,14 @@ model User {
   /// Reseller API: where we send webhook events, and the secret used to sign them
   webhookUrl    String?
   webhookSecret String?
+  /// Seller shop: display name, link (/shop/<slug>) and a short description
+  shopName      String?
+  shopSlug      String?
+  shopBio       String?
   createdAt     DateTime      @default(now())
 
   @@index([createdAt])
+  @@index([shopSlug])
 }
 
 model Otp {

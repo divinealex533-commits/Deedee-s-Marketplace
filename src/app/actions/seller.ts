@@ -206,3 +206,27 @@ export async function requestWithdrawal(_: FormState, fd: FormData): Promise<For
   if (done === 'funds') return { error: 'That’s more than your available earnings.' };
   return { ok: `Withdrawal of ${naira(k)} requested. We’ll send it to ${user.payoutBank} soon.` };
 }
+
+// ── Shop page (deedeesmarketplace.org/shop/<slug>) ───
+
+const slugify = (s: string) =>
+  s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+
+const RESERVED = new Set(['admin', 'api', 'dashboard', 'login', 'signup', 'shop', 'deedee', 'deedees', 'deedees-marketplace', 'support', 'help', 'giveaway']);
+
+export async function saveShopSettings(_: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireSeller();
+  const shopName = String(fd.get('shopName') ?? '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  const shopBio = String(fd.get('shopBio') ?? '').trim().slice(0, 200);
+  const wanted = slugify(String(fd.get('shopSlug') ?? '') || shopName);
+  if (shopName.length < 2) return { error: 'Give your shop a name, e.g. Blessing Gadgets.' };
+  if (/deedee/i.test(shopName) && !/on deedee/i.test(shopName)) return { error: 'Please use your own shop name. “DeeDee’s” is added for you on the page.' };
+  if (wanted.length < 3) return { error: 'The link needs at least 3 letters or numbers.' };
+  if (RESERVED.has(wanted)) return { error: 'That link is reserved. Try another.' };
+  const taken = await prisma.user.findFirst({ where: { shopSlug: wanted, id: { not: user.id } }, select: { id: true } });
+  if (taken) return { error: `deedeesmarketplace.org/shop/${wanted} is taken. Try another.` };
+  await prisma.user.update({ where: { id: user.id }, data: { shopName, shopSlug: wanted, shopBio } });
+  revalidatePath('/dashboard/seller');
+  revalidatePath(`/shop/${wanted}`);
+  return { ok: `Saved. Your shop link is deedeesmarketplace.org/shop/${wanted}` };
+}

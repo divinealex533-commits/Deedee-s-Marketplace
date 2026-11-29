@@ -61,7 +61,7 @@ export default async function MarketplacePage({
 
   const include = {
     category: { select: { name: true, emoji: true } },
-    seller: { select: { name: true } },
+    seller: { select: { name: true, shopName: true } },
     _count: { select: { credentials: { where: { status: 'AVAILABLE' as const } } } },
     credentials: { where: { status: 'AVAILABLE' as const }, orderBy: { createdAt: 'asc' as const }, take: 3, select: { id: true, previewUrl: true } },
   };
@@ -174,7 +174,7 @@ export default async function MarketplacePage({
                 platform: l.platform,
                 category: l.category?.name,
                 categoryEmoji: l.category?.emoji,
-                seller: l.seller?.name ?? null,
+                seller: l.seller ? l.seller.shopName || l.seller.name : null,
                 description: l.description,
                 price: l.price,
                 stock: l.supplier ? l.supplierStock : l._count.credentials,

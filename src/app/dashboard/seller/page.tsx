@@ -9,7 +9,8 @@ import { site, whatsappLink } from '@/lib/site';
 import CopyButton from '@/components/CopyButton';
 import ActionForm from '@/components/ActionForm';
 import ModeSwitch from '@/components/ModeSwitch';
-import { becomeSeller, requestWithdrawal, savePayoutDetails, submitSellerPayment } from '@/app/actions/seller';
+import { becomeSeller, requestWithdrawal, savePayoutDetails, saveShopSettings, submitSellerPayment } from '@/app/actions/seller';
+import { SITE_URL } from '@/lib/site';
 
 export const metadata = { title: 'Seller hub' };
 export const dynamic = 'force-dynamic';
@@ -85,6 +86,59 @@ export default async function SellerHubPage() {
         <p className="mt-1 text-muted">Your shop plan, earnings and withdrawals.</p>
       </div>
       {modeSwitch}
+
+      {/* ── Shop link ── */}
+      <section aria-labelledby="shop" className="card overflow-hidden">
+        <div className="theme-fixed flex flex-wrap items-center gap-4 bg-gradient-to-br from-[#1E1466] via-[#3A22B8] to-accent p-5 text-white">
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white font-display text-2xl font-bold text-[#3A22B8]">{(user.shopName || user.name).slice(0, 1).toUpperCase()}</span>
+          <div className="min-w-0 flex-1">
+            <h2 id="shop" className="truncate font-display text-xl font-bold">{user.shopName || 'Your shop page'}</h2>
+            <p className="text-sm text-white/80">Seller on DeeDee’s Marketplace</p>
+          </div>
+          {user.shopSlug && <a href={`/shop/${user.shopSlug}`} target="_blank" rel="noopener noreferrer" className="btn bg-white text-[#2E1FA0] hover:bg-white/90">View my shop</a>}
+        </div>
+        <div className="space-y-4 p-5">
+          {user.shopSlug ? (
+            <div>
+              <p className="label">Your shop link: send it to your customers</p>
+              <div className="flex items-center gap-2 rounded-xl border border-line bg-ink px-3 py-2.5">
+                <code className="min-w-0 flex-1 truncate text-sm text-soft">{SITE_URL}/shop/{user.shopSlug}</code>
+                <CopyButton value={`${SITE_URL}/shop/${user.shopSlug}`} label="Shop link" />
+              </div>
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(`Shop my products on DeeDee’s Marketplace: ${SITE_URL}/shop/${user.shopSlug}`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn mt-2 bg-whatsapp text-white hover:brightness-110"
+              >
+                Share on WhatsApp
+              </a>
+              {!active && <p className="mt-2 text-sm text-warn">Your products show on your shop page while your plan is active.</p>}
+            </div>
+          ) : (
+            <p className="text-sm text-muted">Pick a shop name to get your own link, like deedeesmarketplace.org/shop/blessing-gadgets. Customers who sign up from it are also counted as your referrals.</p>
+          )}
+          <ActionForm action={saveShopSettings} submit={user.shopSlug ? 'Save shop' : 'Create my shop link'} buttonClass="btn btn-primary w-full sm:w-auto">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="shopName" className="label">Shop name</label>
+                <input id="shopName" name="shopName" required maxLength={40} defaultValue={user.shopName ?? ''} placeholder="e.g. Blessing Gadgets" className="input" />
+              </div>
+              <div>
+                <label htmlFor="shopSlug" className="label">Link (optional)</label>
+                <div className="flex items-center rounded-xl border border-line2 bg-panel2 pl-3 text-sm text-muted focus-within:border-accent">
+                  <span className="shrink-0">/shop/</span>
+                  <input id="shopSlug" name="shopSlug" maxLength={40} defaultValue={user.shopSlug ?? ''} placeholder="blessing-gadgets" className="min-w-0 flex-1 bg-transparent py-3 pr-3 text-white focus:outline-none" />
+                </div>
+              </div>
+            </div>
+            <div>
+              <label htmlFor="shopBio" className="label">About your shop (optional)</label>
+              <input id="shopBio" name="shopBio" maxLength={200} defaultValue={user.shopBio ?? ''} placeholder="e.g. Aged Facebook and Instagram accounts, fast replies" className="input" />
+            </div>
+          </ActionForm>
+        </div>
+      </section>
 
       {/* ── Plan status ── */}
       <section aria-labelledby="plan" className="card p-6">
