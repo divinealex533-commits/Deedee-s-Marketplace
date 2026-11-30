@@ -73,10 +73,15 @@ async function release(tx: Tx, checkoutId: string) {
 export async function expireCheckouts() {
   const stale = await prisma.checkout.findMany({
     where: { status: 'AWAITING_PAYMENT', expiresAt: { lt: new Date() } },
-    select: { id: true },
+    select: { id: true, paystackRef: true },
     take: 100,
   });
   for (const c of stale) {
+    // Started a Paystack payment? Ask Paystack first: if they paid, deliver instead of expiring
+    if (c.paystackRef) {
+      const r = await confirmPaystackPayment(c.paystackRef).catch(() => null);
+      if (r?.ok) continue;
+    }
     await prisma.$transaction(async (tx) => {
       const r = await tx.checkout.updateMany({ where: { id: c.id, status: 'AWAITING_PAYMENT' }, data: { status: 'EXPIRED' } });
       if (r.count) await release(tx, c.id);
@@ -244,4 +249,29 @@ export async function confirmPaystackPayment(reference: string): Promise<{ ok: t
     });
     return { ok: false, checkoutId: c.id, error: 'Payment received. We’re preparing your order and will deliver it shortly.' };
   }
+}
+
+/**
+ * Backup for the Paystack webhook (the account's single webhook URL is used by another site):
+ * re-checks recent Paystack payments that never came back to the site. Runs daily and from the orders page.
+ */
+export async function sweepPaystackPayments(userId?: string) {
+  const { paystackEnabled } = await import('./paystack');
+  if (!paystackEnabled()) return 0;
+  const open = await prisma.checkout.findMany({
+    where: {
+      ...(userId ? { userId } : {}),
+      paystackRef: { not: null },
+      status: { in: ['AWAITING_PAYMENT', 'EXPIRED', 'CANCELLED'] },
+      createdAt: { gte: new Date(Date.now() - 3 * 86400000) },
+    },
+    select: { paystackRef: true },
+    take: 50,
+  });
+  let done = 0;
+  for (const c of open) {
+    const r = await confirmPaystackPayment(c.paystackRef!).catch(() => null);
+    if (r?.ok) done++;
+  }
+  return done;
 }

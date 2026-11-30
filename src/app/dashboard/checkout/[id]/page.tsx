@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { AlertTriangle, ArrowLeft, Check, CheckCircle2, Clock, Hourglass, Landmark, XCircle } from 'lucide-react';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { canResendReceipt, expireCheckouts, PAY_WINDOW_MINUTES, splitInfo } from '@/lib/checkout';
+import { canResendReceipt, confirmPaystackPayment, expireCheckouts, PAY_WINDOW_MINUTES, splitInfo } from '@/lib/checkout';
 import PaystackPay from './PaystackPay';
 import { formatDate, naira } from '@/lib/format';
 import { site, whatsappLink } from '@/lib/site';
@@ -25,6 +25,9 @@ export default async function CheckoutPage({ params, searchParams }: { params: P
   const user = await requireUser();
   const { id } = await params;
   const sp = await searchParams;
+  // Paid on Paystack but the page didn't come back? Check with Paystack before showing the checkout
+  const pending = await prisma.checkout.findFirst({ where: { id, userId: user.id, paystackRef: { not: null }, status: { not: 'COMPLETED' } }, select: { paystackRef: true } });
+  if (pending?.paystackRef) await confirmPaystackPayment(pending.paystackRef).catch(() => null);
   await expireCheckouts().catch(() => 0);
 
   const c = await prisma.checkout.findFirst({

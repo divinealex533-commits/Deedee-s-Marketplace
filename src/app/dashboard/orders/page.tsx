@@ -4,7 +4,7 @@ import { ArrowRight, ClipboardCheck, PackageOpen } from 'lucide-react';
 import { SupportBox } from '@/components/SupportBox';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { expireCheckouts } from '@/lib/checkout';
+import { expireCheckouts, sweepPaystackPayments } from '@/lib/checkout';
 import { formatDate, naira } from '@/lib/format';
 import { PlatformTile } from '@/components/PlatformIcon';
 import OrderCard from '../OrderCard';
@@ -31,6 +31,7 @@ type Tab = (typeof TABS)[number][0];
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ processing?: string; show?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
+  await sweepPaystackPayments(user.id).catch(() => 0);
   await expireCheckouts().catch(() => 0);
 
   const tab: Tab = (TABS.find(([k]) => k === sp.show)?.[0] ?? 'all') as Tab;

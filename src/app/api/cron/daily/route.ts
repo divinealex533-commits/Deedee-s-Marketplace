@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db';
 import { autoCompleteOrders } from '@/lib/orders';
 import { expireCheckouts } from '@/lib/checkout';
 import { pauseExpiredSellers } from '@/lib/seller';
+import { sweepPaystackPayments } from '@/lib/checkout';
 import { checkPendingSupplierOrders, getJosixConfig, syncJosix } from '@/lib/josix';
 
 export const dynamic = 'force-dynamic';
@@ -18,6 +19,7 @@ export async function GET(req: NextRequest) {
   const completed = await autoCompleteOrders();
   const expired = await expireCheckouts();
   const sellerListingsPaused = await pauseExpiredSellers();
+  const paystackRecovered = await sweepPaystackPayments().catch(() => 0);
   // JosixLog: refresh prices/stock and chase any orders still waiting
   const josix = await getJosixConfig();
   const supplierSync = josix.apiKey ? await syncJosix().catch(() => null) : null;
@@ -26,5 +28,5 @@ export async function GET(req: NextRequest) {
   const cutoff = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
   const { count: visitsDeleted } = await prisma.visit.deleteMany({ where: { createdAt: { lt: cutoff } } });
 
-  return NextResponse.json({ ok: true, completed, expired, sellerListingsPaused, supplierSync, supplierChecked, visitsDeleted });
+  return NextResponse.json({ ok: true, completed, expired, sellerListingsPaused, paystackRecovered, supplierSync, supplierChecked, visitsDeleted });
 }
