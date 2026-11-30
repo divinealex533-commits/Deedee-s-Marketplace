@@ -210,6 +210,14 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           </ul>
         </section>
       )}
+      <Link href="/dashboard/recover" className="card flex items-center gap-4 p-5 transition hover:border-accent">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-accent/15 text-xl" aria-hidden="true">🛟</span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold text-white">Paid but didn’t get your order?</span>
+          <span className="block text-[13px] text-muted">Recover a Paystack payment with your reference or email</span>
+        </span>
+        <ArrowRight className="h-5 w-5 shrink-0 text-accent-text" aria-hidden="true" />
+      </Link>
       <SupportBox message="Hi, I need help with an order" />
     </>
   );

@@ -110,3 +110,12 @@ export function validWebhook(rawBody: string, signature: string | null) {
   const b = Buffer.from(signature);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
+
+/** Successful Paystack payments made with an email address (last ~60 days). */
+export async function successfulPaymentsByEmail(email: string) {
+  const cust = await api<{ id: number }>(`/customer/${encodeURIComponent(email)}`);
+  if (!cust.ok) return { ok: false as const, error: cust.error };
+  const from = new Date(Date.now() - 60 * 86400000).toISOString();
+  const r = await api<{ reference: string; amount: number; status: string; paid_at: string }[]>(`/transaction?customer=${cust.data.id}&status=success&perPage=100&from=${encodeURIComponent(from)}`);
+  return r.ok ? { ok: true as const, data: r.data } : { ok: false as const, error: r.error };
+}

@@ -128,3 +128,33 @@ export async function payWithPaystack(_: FormState, fd: FormData): Promise<FormS
   await prisma.checkout.update({ where: { id: c.id }, data: { paystackRef: reference } });
   redirect(r.data.authorization_url);
 }
+
+type RecoverResult = Awaited<ReturnType<typeof import('@/lib/checkout').recoverPaystackPayments>>;
+function recoverMessage(r: RecoverResult): FormState {
+  if (!r.ok) return { error: r.error };
+  const delivered = r.results.filter((x) => x.status === 'delivered').length;
+  const lines = r.results.map((x) => `${x.reference}: ${x.message}`).join('  •  ');
+  return delivered ? { ok: `${delivered} payment${delivered === 1 ? '' : 's'} recovered and delivered. ${lines}` } : r.results.some((x) => x.status === 'already') && !r.results.some((x) => x.status !== 'already') ? { ok: lines } : { error: lines };
+}
+
+/** Customer: "I paid on Paystack but didn't get my order." */
+export async function recoverMyPayment(_: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireUser();
+  if (!rateLimit(`recover:${user.id}`, 8, 10 * 60 * 1000)) return { error: 'Too many tries. Wait a few minutes and try again.' };
+  const { recoverPaystackPayments } = await import('@/lib/checkout');
+  const input = String(fd.get('reference') ?? '').trim();
+  const r = await recoverPaystackPayments({ input: input || user.email, userId: user.id, email: user.email });
+  revalidatePath('/dashboard', 'layout');
+  return recoverMessage(r);
+}
+
+/** Admin: recover any customer's Paystack payment by reference, order code or email. */
+export async function adminRecoverPayment(_: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const { recoverPaystackPayments } = await import('@/lib/checkout');
+  const input = String(fd.get('reference') ?? '').trim();
+  if (!input) return { error: 'Enter a reference, order code or email.' };
+  const r = await recoverPaystackPayments({ input });
+  revalidatePath('/admin', 'layout');
+  return recoverMessage(r);
+}

@@ -275,3 +275,61 @@ export async function sweepPaystackPayments(userId?: string) {
   }
   return done;
 }
+
+/**
+ * Payment recovery: a customer (or the admin) gives a Paystack reference, an order code (DDXXXXXX)
+ * or an email, and every matching paid-but-undelivered order is delivered.
+ * Customers can only recover their own orders.
+ */
+export async function recoverPaystackPayments(opts: { input: string; userId?: string; email?: string }) {
+  const { paystackEnabled, successfulPaymentsByEmail, verifyTransaction } = await import('./paystack');
+  if (!paystackEnabled()) return { ok: false as const, error: 'Card payments aren’t switched on yet.' };
+  const input = opts.input.trim();
+  const owner = opts.userId ? { userId: opts.userId } : {};
+  const results: { reference: string; status: 'delivered' | 'already' | 'notpaid' | 'held'; message: string }[] = [];
+
+  // Which Paystack references to check
+  let refs: string[] = [];
+  const email = input.includes('@') ? input.toLowerCase() : opts.email?.toLowerCase();
+  if (input.includes('@') || (!input && email)) {
+    if (!email) return { ok: false as const, error: 'Enter an email or a reference.' };
+    if (opts.userId && opts.email && email !== opts.email.toLowerCase()) return { ok: false as const, error: 'You can only check payments made with your own account’s email.' };
+    const r = await successfulPaymentsByEmail(email);
+    if (!r.ok) return { ok: false as const, error: r.error.includes('not found') ? 'No Paystack payments found for that email.' : r.error };
+    refs = r.data.map((t) => t.reference).filter((x) => /^DD[A-Z0-9]{6}-/i.test(x));
+    if (!refs.length) return { ok: false as const, error: 'No DeeDee’s payments found on Paystack for that email in the last 60 days.' };
+  } else {
+    const code = input.toUpperCase().replace(/\s+/g, '');
+    if (!/^DD[A-Z0-9]{6}(-[A-Z0-9]+)?$/.test(code)) return { ok: false as const, error: 'That doesn’t look like a DeeDee’s reference. It starts with DD, e.g. DD7K2QXM-M3ABC.' };
+    if (code.includes('-')) refs = [code];
+    else {
+      const c = await prisma.checkout.findFirst({ where: { reference: code, ...owner }, select: { paystackRef: true } });
+      if (!c) return { ok: false as const, error: 'We couldn’t find that order on your account.' };
+      if (!c.paystackRef) return { ok: false as const, error: 'That order wasn’t paid on Paystack. If you paid by bank transfer, upload your receipt on the order page.' };
+      refs = [c.paystackRef];
+    }
+  }
+
+  for (const ref of [...new Set(refs.map((r) => r.toUpperCase()))].slice(0, 20)) {
+    const c = await prisma.checkout.findFirst({ where: { reference: ref.split('-')[0], ...owner }, select: { id: true, status: true, paystackRef: true } });
+    if (!c) {
+      if (!opts.userId) results.push({ reference: ref, status: 'notpaid', message: 'No matching order on the site.' });
+      continue;
+    }
+    if (c.status === 'COMPLETED') {
+      results.push({ reference: ref, status: 'already', message: 'Already delivered. See My orders.' });
+      continue;
+    }
+    const v = await verifyTransaction(ref);
+    if (!v.ok || v.data.status !== 'success') {
+      results.push({ reference: ref, status: 'notpaid', message: v.ok ? 'Paystack says this payment wasn’t completed.' : v.error });
+      continue;
+    }
+    // Point the order at the payment that actually succeeded, then deliver
+    await prisma.checkout.update({ where: { id: c.id }, data: { paystackRef: ref } });
+    const done = await confirmPaystackPayment(ref);
+    results.push(done.ok ? { reference: ref, status: 'delivered', message: 'Found and delivered. Your login is in My orders.' } : { reference: ref, status: 'held', message: done.error });
+  }
+  if (!results.length) return { ok: false as const, error: 'No matching orders found on your account.' };
+  return { ok: true as const, results };
+}

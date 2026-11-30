@@ -5,6 +5,9 @@ import { expireCheckouts } from '@/lib/checkout';
 import { formatDate, naira, timeAgo } from '@/lib/format';
 import { PlatformTile } from '@/components/PlatformIcon';
 import PaymentReview from './PaymentReview';
+import ActionForm from '@/components/ActionForm';
+import { adminRecoverPayment } from '@/app/actions/checkout';
+import { paystackEnabled } from '@/lib/paystack';
 
 export const metadata = { title: 'Payments' };
 export const dynamic = 'force-dynamic';
@@ -47,6 +50,17 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
           Customers who checked out and paid by transfer. Check your bank app for the amount and the reference in the narration, then approve to deliver their logins.
         </p>
       </div>
+
+      {paystackEnabled() && (
+        <section aria-labelledby="recover" className="card p-5">
+          <h2 id="recover" className="font-semibold text-white">🛟 Recover a Paystack payment</h2>
+          <p className="mt-1 text-sm text-muted">A customer paid on Paystack but didn’t get their order? Enter their Paystack reference (DD…-…), order code (DD…) or the email they paid with. Paid orders are delivered at once.</p>
+          <ActionForm action={adminRecoverPayment} submit="Find & deliver" pendingText="Checking with Paystack…" buttonClass="btn btn-primary" className="mt-3 flex flex-wrap items-start gap-2">
+            <label htmlFor="adm-ref" className="sr-only">Reference, order code or email</label>
+            <input id="adm-ref" name="reference" required autoComplete="off" placeholder="DD7K2QXM-M3ABC or name@gmail.com" className="input min-w-0 flex-[1_1_260px]" />
+          </ActionForm>
+        </section>
+      )}
 
       <div className="flex flex-wrap gap-2">
         {FILTERS.map(([s, label]) => (
