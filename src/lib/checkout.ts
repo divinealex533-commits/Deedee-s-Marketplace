@@ -163,6 +163,10 @@ export async function approveCheckout(id: string) {
     });
     if (claim.count !== 1) return { ok: false as const, error: 'This payment was already handled.' };
     const delivered = await fulfil(tx, c);
+    // Paid on Paystack (split): the seller already got their share, never add it to their balance too
+    if (c.paystackRef && c.senderName === 'Paystack') {
+      await tx.sellerEarning.updateMany({ where: { order: { checkoutId: c.id } }, data: { status: 'APPROVED', direct: true, reviewedAt: new Date() } });
+    }
     return { ok: true as const, delivered };
   });
 }
@@ -194,4 +198,50 @@ export async function payCheckoutWithWallet(userId: string, id: string) {
     await fulfil(tx, c);
     return { ok: true as const };
   });
+}
+
+// ── Paystack split payments (seller products) ───────────
+
+/** Is this checkout paid by Paystack split (a seller product whose seller has automatic payouts)? */
+export async function splitInfo(listingId: string) {
+  const { paystackEnabled } = await import('./paystack');
+  if (!paystackEnabled()) return null;
+  const l = await prisma.listing.findUnique({ where: { id: listingId }, select: { seller: { select: { paystackSubaccount: true, sellerUntil: true } } } });
+  const code = l?.seller?.paystackSubaccount;
+  return code ? { subaccount: code } : null;
+}
+
+/**
+ * Confirms a Paystack payment and delivers the logins. Safe to call many times (callback + webhook).
+ * The seller's share already went to their bank, so their earnings are marked as paid directly.
+ */
+export async function confirmPaystackPayment(reference: string): Promise<{ ok: true; checkoutId: string } | { ok: false; checkoutId?: string; error: string }> {
+  const { verifyTransaction } = await import('./paystack');
+  const c = await prisma.checkout.findFirst({ where: { paystackRef: reference } });
+  if (!c) return { ok: false, error: 'Payment not found.' };
+  if (c.status === 'COMPLETED') return { ok: true, checkoutId: c.id };
+  const v = await verifyTransaction(reference);
+  if (!v.ok) return { ok: false, checkoutId: c.id, error: v.error };
+  if (v.data.status !== 'success') return { ok: false, checkoutId: c.id, error: 'The payment wasn’t completed.' };
+  if (v.data.currency !== 'NGN' || v.data.amount < c.amount) return { ok: false, checkoutId: c.id, error: 'The amount paid doesn’t match this order. Please contact support.' };
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const claim = await tx.checkout.updateMany({
+        where: { id: c.id, status: { in: ['AWAITING_PAYMENT', 'EXPIRED', 'CANCELLED', 'UNDER_REVIEW'] } },
+        data: { status: 'COMPLETED', paidAt: new Date(), reviewedAt: new Date(), senderName: 'Paystack' },
+      });
+      if (claim.count !== 1) return; // already handled by the other request
+      await fulfil(tx, c);
+      await tx.sellerEarning.updateMany({ where: { order: { checkoutId: c.id } }, data: { status: 'APPROVED', direct: true, reviewedAt: new Date() } });
+    });
+    return { ok: true, checkoutId: c.id };
+  } catch (e) {
+    // Paid but stock ran out (e.g. paid after the timer): keep it for the admin to sort out, never lose the payment
+    await prisma.checkout.updateMany({
+      where: { id: c.id, status: { not: 'COMPLETED' } },
+      data: { status: 'UNDER_REVIEW', paidAt: new Date(), senderName: 'Paystack', rejectReason: `Paid on Paystack (${reference}) but couldn’t deliver: ${e instanceof Error ? e.message : 'error'}` },
+    });
+    return { ok: false, checkoutId: c.id, error: 'Payment received. We’re preparing your order and will deliver it shortly.' };
+  }
 }

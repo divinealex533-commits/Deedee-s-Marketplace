@@ -19,6 +19,7 @@ export default function BuyPanel({
   showLogin,
   items,
   walletOnly = false,
+  card = false,
 }: {
   listingId: string;
   price: number;
@@ -28,6 +29,8 @@ export default function BuyPanel({
   items: { id: string; preview: string; url: string | null; copy: boolean }[];
   /** Supplier products: paid from the wallet, delivered right away */
   walletOnly?: boolean;
+  /** Seller product paid on Paystack (split): no wallet */
+  card?: boolean;
 }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [qty, setQty] = useState(1);
@@ -153,6 +156,15 @@ export default function BuyPanel({
       </div>
 
       {/* Pay with */}
+      {card ? (
+        <div className="flex items-center gap-3 rounded-2xl border-2 border-accent bg-accent/10 p-4">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent/15"><Lock className="h-5 w-5 text-accent-text" aria-hidden="true" /></span>
+          <div className="min-w-0 flex-1">
+            <div className="font-semibold text-white">Card, bank transfer or USSD</div>
+            <div className="text-sm text-muted">Secure payment by Paystack on the next step</div>
+          </div>
+        </div>
+      ) : (
       <div>
         <div className="mb-2 text-sm font-semibold text-white">Pay with</div>
         <div className={`flex items-center gap-3 rounded-2xl border-2 p-4 ${balance >= total ? 'border-accent bg-accent/10' : 'border-line2 bg-panel2'}`}>
@@ -174,6 +186,7 @@ export default function BuyPanel({
           </p>
         )}
       </div>
+      )}
 
       {walletOnly ? (
         <>
@@ -191,7 +204,7 @@ export default function BuyPanel({
           <SubmitButton className="btn btn-primary w-full py-4 text-base shadow-lg shadow-accent/30" pendingText="Reserving your items…">
             <Lock className="h-[18px] w-[18px]" aria-hidden="true" /> Checkout · {naira(total)}
           </SubmitButton>
-          <p className="text-center text-[13px] text-muted">Pay from your wallet or by bank transfer on the next step. Items are held for you for 60 minutes.</p>
+          <p className="text-center text-[13px] text-muted">{card ? 'Your items are held for 60 minutes while you pay.' : 'Pay from your wallet or by bank transfer on the next step. Items are held for you for 60 minutes.'}</p>
         </>
       )}
       <TrustBadges />

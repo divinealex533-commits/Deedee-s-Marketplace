@@ -169,6 +169,36 @@ export async function clearSellerStock(_: FormState, fd: FormData): Promise<Form
 
 export async function savePayoutDetails(_: FormState, fd: FormData): Promise<FormState> {
   const user = await requireSeller();
+  const { listBanks, paystackEnabled, resolveAccount, upsertSubaccount } = await import('@/lib/paystack');
+
+  // With Paystack: pick the bank from the list, the account name is checked, and the split account is set up
+  if (paystackEnabled()) {
+    const bankCode = String(fd.get('payoutBankCode') ?? '').trim();
+    const number = String(fd.get('payoutAccountNumber') ?? '').trim();
+    if (!/^\d{10}$/.test(number)) return { error: 'Account number must be 10 digits.' };
+    const bank = (await listBanks()).find((b) => b.code === bankCode);
+    if (!bank) return { error: 'Choose your bank from the list.' };
+    if (!rateLimit(`payout:${user.id}`, 8, 60 * 60 * 1000)) return { error: 'Too many tries. Wait a while and try again.' };
+    const resolved = await resolveAccount(number, bank.code);
+    if (!resolved.ok) return { error: `We couldn’t confirm that account: ${resolved.error}` };
+    const { commission } = await getSellerConfig();
+    const sub = await upsertSubaccount({
+      existing: user.paystackSubaccount,
+      businessName: user.shopName || user.name,
+      bankCode: bank.code,
+      accountNumber: number,
+      percentage: commission,
+      email: user.email,
+    });
+    if (!sub.ok) return { error: `Paystack couldn’t set up your payouts: ${sub.error}` };
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { payoutBank: bank.name, payoutBankCode: bank.code, payoutAccountNumber: number, payoutAccountName: resolved.data.account_name, paystackSubaccount: sub.code },
+    });
+    revalidatePath('/dashboard/seller');
+    return { ok: `Saved: ${resolved.data.account_name}, ${bank.name}. Customers now pay you directly: your share goes straight to this account.` };
+  }
+
   const parsed = z
     .object({
       payoutBank: z.string().trim().min(2, 'Enter your bank name.').max(60),

@@ -3,7 +3,8 @@ import { notFound } from 'next/navigation';
 import { AlertTriangle, ArrowLeft, Check, CheckCircle2, Clock, Hourglass, Landmark, XCircle } from 'lucide-react';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { canResendReceipt, expireCheckouts, PAY_WINDOW_MINUTES } from '@/lib/checkout';
+import { canResendReceipt, expireCheckouts, PAY_WINDOW_MINUTES, splitInfo } from '@/lib/checkout';
+import PaystackPay from './PaystackPay';
 import { formatDate, naira } from '@/lib/format';
 import { site, whatsappLink } from '@/lib/site';
 import CopyButton from '@/components/CopyButton';
@@ -20,9 +21,10 @@ export const metadata = { title: 'Checkout' };
 
 const STEPS = ['Pay', 'Upload receipt', 'Get your logins'];
 
-export default async function CheckoutPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function CheckoutPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ paid?: string; payerror?: string }> }) {
   const user = await requireUser();
   const { id } = await params;
+  const sp = await searchParams;
   await expireCheckouts().catch(() => 0);
 
   const c = await prisma.checkout.findFirst({
@@ -34,7 +36,8 @@ export default async function CheckoutPage({ params }: { params: Promise<{ id: s
   });
   if (!c) notFound();
 
-  const lateReceipt = canResendReceipt(c);
+  const split = await splitInfo(c.listingId);
+  const lateReceipt = !split && canResendReceipt(c);
   const banks = c.status === 'AWAITING_PAYMENT' || lateReceipt ? await prisma.bankAccount.findMany({ where: { active: true }, orderBy: { createdAt: 'asc' } }) : [];
   const reviews = c.status === 'COMPLETED'
     ? new Map((await prisma.review.findMany({ where: { userId: user.id, listingId: c.listingId }, select: { listingId: true, rating: true, comment: true } })).map((r) => [r.listingId, r]))
@@ -83,8 +86,27 @@ export default async function CheckoutPage({ params }: { params: Promise<{ id: s
         )}
       </section>
 
+      {sp.payerror && c.status !== 'COMPLETED' && <p role="alert" className="alert-error">{sp.payerror}</p>}
+
+      {/* ── 1a. Seller product: pay on Paystack (split) ── */}
+      {c.status === 'AWAITING_PAYMENT' && split && (
+        <section aria-labelledby="pay" className="card mx-auto w-full max-w-xl p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="pay" className="text-lg font-semibold text-white">Pay {naira(c.amount)} securely</h2>
+            <Countdown until={c.expiresAt.toISOString()} />
+          </div>
+          <p className="mt-1 text-sm text-muted">Card, bank transfer or USSD on Paystack. Your logins appear here the moment you pay.</p>
+          <div className="mt-5"><PaystackPay checkoutId={c.id} label={`Pay ${naira(c.amount)} with Paystack`} /></div>
+          <p className="mt-3 text-center text-[13px] text-muted">Payments are processed by Paystack. This item is sold by a seller on DeeDee’s and protected by our refund policy.</p>
+          <form action={cancelMyCheckout} className="mt-4 text-center">
+            <input type="hidden" name="checkoutId" value={c.id} />
+            <SubmitButton className="text-sm text-muted underline-offset-4 hover:text-danger hover:underline" pendingText="Cancelling…">Cancel this checkout</SubmitButton>
+          </form>
+        </section>
+      )}
+
       {/* ── 1. Awaiting payment ── */}
-      {c.status === 'AWAITING_PAYMENT' && (
+      {c.status === 'AWAITING_PAYMENT' && !split && (
         <div className="flex flex-wrap gap-5">
           <section aria-labelledby="pay" className="card min-w-0 flex-[1_1_360px] p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">

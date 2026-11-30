@@ -10,7 +10,7 @@ import ListingImage from '@/components/ListingImage';
 import { PlatformBadge } from '@/components/PlatformIcon';
 import BuyPanel from './BuyPanel';
 import SellerTag from '@/components/SellerTag';
-import { expireCheckouts } from '@/lib/checkout';
+import { expireCheckouts, splitInfo } from '@/lib/checkout';
 import Stars from '@/components/Stars';
 import { reviewAuthor, reviewSourceLabel } from '@/lib/reviews';
 import { formatDate } from '@/lib/format';
@@ -62,6 +62,7 @@ export default async function ListingPage({
     prisma.review.aggregate({ where: { listingId: id, hidden: false }, _avg: { rating: true }, _count: { _all: true } }),
   ]);
   const avg = summary._avg.rating ?? 0;
+  const card = listing.sellerId ? Boolean(await splitInfo(listing.id)) : false;
 
   return (
     <>
@@ -133,6 +134,7 @@ export default async function ListingPage({
             showLogin={listing.showLogin}
             items={items.map((c, i) => ({ id: c.id, ...itemPreview(c.previewUrl, i + 1) }))}
             walletOnly={Boolean(listing.supplier)}
+            card={card}
           />
           )}
         </section>

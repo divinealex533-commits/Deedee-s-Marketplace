@@ -98,3 +98,33 @@ export async function adminRejectCheckout(_: FormState, fd: FormData): Promise<F
   revalidatePath('/admin', 'layout');
   return ok ? { ok: 'Rejected. The items are back in stock and the customer sees your reason.' } : { error: 'This payment was already handled.' };
 }
+
+/** Seller products: pay on Paystack. The seller's share goes straight to their bank. */
+export async function payWithPaystack(_: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireUser();
+  if (user.role === 'ADMIN') return { error: 'Admin accounts can’t buy products.' };
+  const id = String(fd.get('checkoutId') ?? '');
+  const c = await prisma.checkout.findFirst({ where: { id, userId: user.id } });
+  if (!c || c.status !== 'AWAITING_PAYMENT' || c.expiresAt < new Date()) return { error: 'This checkout has ended. Please start again.' };
+  if (!rateLimit(`paystack:${user.id}`, 10, 10 * 60 * 1000)) return { error: 'Too many tries. Wait a few minutes and try again.' };
+  const { splitInfo } = await import('@/lib/checkout');
+  const split = await splitInfo(c.listingId);
+  if (!split) return { error: 'Card payment isn’t available for this product. Please pay by transfer.' };
+  const { getSellerConfig } = await import('@/lib/seller');
+  const { initTransaction } = await import('@/lib/paystack');
+  const { SITE_URL } = await import('@/lib/site');
+  const { commission } = await getSellerConfig();
+  const reference = `${c.reference}-${Date.now().toString(36).toUpperCase()}`;
+  const r = await initTransaction({
+    email: user.email,
+    amount: c.amount,
+    reference,
+    subaccount: split.subaccount,
+    transactionCharge: Math.round((c.amount * Math.min(Math.max(commission, 0), 100)) / 100),
+    callbackUrl: `${SITE_URL}/api/paystack/callback`,
+    metadata: { checkout: c.reference, custom_fields: [{ display_name: 'Order', variable_name: 'order', value: c.reference }] },
+  });
+  if (!r.ok) return { error: `Paystack: ${r.error}` };
+  await prisma.checkout.update({ where: { id: c.id }, data: { paystackRef: reference } });
+  redirect(r.data.authorization_url);
+}

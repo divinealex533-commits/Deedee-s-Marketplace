@@ -10,6 +10,7 @@ import CopyButton from '@/components/CopyButton';
 import ActionForm from '@/components/ActionForm';
 import ModeSwitch from '@/components/ModeSwitch';
 import { sellerStats } from '@/lib/sellerStats';
+import { listBanks, paystackEnabled } from '@/lib/paystack';
 import { PlatformTile } from '@/components/PlatformIcon';
 import Stars from '@/components/Stars';
 import { becomeSeller, requestWithdrawal, savePayoutDetails, saveShopSettings, submitSellerPayment } from '@/app/actions/seller';
@@ -58,6 +59,8 @@ export default async function SellerHubPage() {
   }
 
   const active = sellerActive(user);
+  const split = paystackEnabled();
+  const bankList = split ? await listBanks().catch(() => []) : [];
   const modeSwitch = <ModeSwitch isSeller mode="seller" />;
   const [stats, banks, payments, earnings, pendingSum, withdrawals, listingCount] = await Promise.all([
     sellerStats(user.id),
@@ -357,21 +360,44 @@ export default async function SellerHubPage() {
           </ActionForm>
         </section>
         <section aria-labelledby="bank" className="card min-w-0 flex-[1_1_300px] p-6">
-          <h2 id="bank" className="mb-4 text-lg font-semibold text-white">Your bank details</h2>
-          <ActionForm action={savePayoutDetails} submit="Save bank details" buttonClass="btn btn-ghost w-full">
-            <div>
-              <label htmlFor="pb" className="label">Bank</label>
-              <input id="pb" name="payoutBank" required defaultValue={user.payoutBank ?? ''} placeholder="e.g. Opay" className="input" />
-            </div>
-            <div>
-              <label htmlFor="pan" className="label">Account name</label>
-              <input id="pan" name="payoutAccountName" required defaultValue={user.payoutAccountName ?? ''} className="input" />
-            </div>
-            <div>
-              <label htmlFor="pnum" className="label">Account number</label>
-              <input id="pnum" name="payoutAccountNumber" required inputMode="numeric" pattern="\d{10}" maxLength={10} defaultValue={user.payoutAccountNumber ?? ''} className="input font-mono" />
-            </div>
-          </ActionForm>
+          <h2 id="bank" className="mb-1 text-lg font-semibold text-white">Your bank details</h2>
+          {split ? (
+            <>
+              <p className="mb-4 text-sm text-muted">Customers pay for your products by card or transfer, and <strong className="text-white">your share goes straight to this account</strong> automatically. We keep {cfg.commission}%.</p>
+              {user.paystackSubaccount && user.payoutAccountName && (
+                <p className="mb-4 rounded-xl border border-success/40 bg-[#0F3B2C]/50 p-3 text-sm text-success">✓ Automatic payouts on: {user.payoutAccountName}, {user.payoutBank} ({user.payoutAccountNumber})</p>
+              )}
+              <ActionForm action={savePayoutDetails} submit={user.paystackSubaccount ? 'Update bank' : 'Turn on automatic payouts'} pendingText="Checking your account…" buttonClass="btn btn-primary w-full">
+                <div>
+                  <label htmlFor="pbc" className="label">Bank</label>
+                  <select id="pbc" name="payoutBankCode" required defaultValue={user.payoutBankCode ?? ''} className="input">
+                    <option value="" disabled>Choose your bank</option>
+                    {bankList.map((b) => <option key={b.code} value={b.code}>{b.name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="pnum" className="label">Account number</label>
+                  <input id="pnum" name="payoutAccountNumber" required inputMode="numeric" pattern="\d{10}" maxLength={10} defaultValue={user.payoutAccountNumber ?? ''} className="input font-mono" />
+                </div>
+                <p className="text-[13px] text-muted">We check the account name with your bank. It must be your own account.</p>
+              </ActionForm>
+            </>
+          ) : (
+            <ActionForm action={savePayoutDetails} submit="Save bank details" buttonClass="btn btn-ghost w-full">
+              <div>
+                <label htmlFor="pb" className="label">Bank</label>
+                <input id="pb" name="payoutBank" required defaultValue={user.payoutBank ?? ''} placeholder="e.g. Opay" className="input" />
+              </div>
+              <div>
+                <label htmlFor="pan" className="label">Account name</label>
+                <input id="pan" name="payoutAccountName" required defaultValue={user.payoutAccountName ?? ''} className="input" />
+              </div>
+              <div>
+                <label htmlFor="pnum" className="label">Account number</label>
+                <input id="pnum" name="payoutAccountNumber" required inputMode="numeric" pattern="\d{10}" maxLength={10} defaultValue={user.payoutAccountNumber ?? ''} className="input font-mono" />
+              </div>
+            </ActionForm>
+          )}
         </section>
       </div>
 
@@ -389,7 +415,7 @@ export default async function SellerHubPage() {
                     <td>{naira(e.gross)}</td>
                     <td className="text-muted">{naira(e.commission)}</td>
                     <td className="font-semibold text-white">{naira(e.amount)}</td>
-                    <td><span className={`badge ${EARN_BADGE[e.status][0]}`}>{EARN_BADGE[e.status][1]}</span></td>
+                    <td>{e.direct && e.status === 'APPROVED' ? <span className="badge bg-[#0F3B2C] text-success">Paid to your bank</span> : <span className={`badge ${EARN_BADGE[e.status][0]}`}>{EARN_BADGE[e.status][1]}</span>}</td>
                   </tr>
                 ))}
               </tbody>

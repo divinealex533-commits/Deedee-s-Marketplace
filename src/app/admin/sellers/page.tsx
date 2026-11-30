@@ -1,6 +1,8 @@
 import { prisma } from '@/lib/db';
 import { formatDate, naira, timeAgo } from '@/lib/format';
 import { getSellerConfig, sellerActive } from '@/lib/seller';
+import { paystackEnabled, paystackIsTest } from '@/lib/paystack';
+import { SITE_URL } from '@/lib/site';
 import ActionForm from '@/components/ActionForm';
 import CopyButton from '@/components/CopyButton';
 import {
@@ -54,6 +56,22 @@ export default async function SellersPage() {
         <h1 className="font-display text-3xl font-bold text-white">Sellers</h1>
         <p className="mt-1 text-muted">Approve plan payments, approve sellers’ money from sales, and pay their withdrawals.</p>
       </div>
+
+      {/* ── Automatic payouts (Paystack split) ── */}
+      <section aria-labelledby="split" className={`card p-5 ${paystackEnabled() ? 'border-success/40' : 'border-warn/40'}`}>
+        <h2 id="split" className="font-semibold text-white">
+          Automatic seller payouts: {paystackEnabled() ? (paystackIsTest() ? '🟡 On (Paystack TEST key)' : '🟢 On') : '⚪ Off'}
+        </h2>
+        {paystackEnabled() ? (
+          <div className="mt-2 space-y-2 text-sm text-muted">
+            <p>Customers pay for sellers’ products on Paystack. The seller’s share goes straight to their bank, and your {cfg.commission}% settles to your Paystack account. Sellers must add their bank in their Seller hub to switch it on for their products; until then their products use the manual flow below.</p>
+            <p>In Paystack → Settings → API Keys &amp; Webhooks, set the webhook URL to:</p>
+            <div className="flex items-center gap-2 rounded-xl border border-line bg-ink px-3 py-2"><code className="min-w-0 flex-1 truncate text-soft">{SITE_URL}/api/paystack/webhook</code><CopyButton value={`${SITE_URL}/api/paystack/webhook`} label="Webhook URL" /></div>
+          </div>
+        ) : (
+          <p className="mt-2 text-sm text-muted">Add your Paystack secret key in Vercel as <code className="text-soft">PAYSTACK_SECRET_KEY</code> (Project → Settings → Environment Variables), then redeploy. Until then, you pay sellers by hand from the withdrawals below.</p>
+        )}
+      </section>
 
       {/* ── Plan payments ── */}
       <section aria-labelledby="plans">
