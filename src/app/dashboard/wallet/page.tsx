@@ -7,6 +7,10 @@ import { site, whatsappLink } from '@/lib/site';
 import CopyButton from '@/components/CopyButton';
 import { displayBalance } from '@/lib/displayBalance';
 import DepositForm from './DepositForm';
+import PaystackTopup from './PaystackTopup';
+import { paystackEnabled } from '@/lib/paystack';
+import { sweepTopups } from '@/lib/topup';
+import { CreditCard } from 'lucide-react';
 
 export const metadata = { title: 'Wallet' };
 
@@ -16,8 +20,12 @@ const DEPOSIT_BADGE: Record<DepositStatus, [string, string]> = {
   REJECTED: ['bg-[#3A1520] text-danger', 'Rejected'],
 };
 
-export default async function WalletPage() {
+export default async function WalletPage({ searchParams }: { searchParams: Promise<{ funded?: string; payerror?: string }> }) {
   const user = await requireUser();
+  const sp = await searchParams;
+  const instant = paystackEnabled();
+  // Paid on Paystack but didn't come back to the site? Credit it now.
+  if (instant) await sweepTopups(user.id).catch(() => 0);
   const [banks, deposits, tx] = await Promise.all([
     prisma.bankAccount.findMany({ where: { active: true }, orderBy: { createdAt: 'asc' } }),
     prisma.deposit.findMany({
@@ -34,13 +42,32 @@ export default async function WalletPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl font-bold text-white">Wallet</h1>
-          <p className="mt-1 text-muted">Transfer to any of our accounts, upload your receipt, and we’ll credit you.</p>
+          <p className="mt-1 text-muted">{instant ? 'Add money instantly with Paystack, or transfer to our account and upload your receipt.' : 'Transfer to any of our accounts, upload your receipt, and we’ll credit you.'}</p>
         </div>
         <div className="rounded-2xl bg-accent px-6 py-4 text-white">
           <div className="text-sm text-white/90">Available balance</div>
           <div className="font-display text-3xl font-bold">{naira(displayBalance(user))}</div>
         </div>
       </div>
+
+      {sp.funded && <p role="status" className="alert-ok">Payment received: {naira(Number(sp.funded) || 0)} added to your wallet. 🎉</p>}
+      {sp.payerror && <p role="alert" className="alert-error">{sp.payerror} If you were charged, use <a href="/dashboard/recover" className="font-semibold underline">Recover a payment</a>.</p>}
+
+      {instant && (
+        <section aria-labelledby="instant" className="card overflow-hidden">
+          <div className="theme-fixed flex items-center gap-3 bg-gradient-to-r from-accent to-[#3A22B8] px-6 py-4 text-white">
+            <CreditCard className="h-6 w-6" aria-hidden="true" />
+            <div>
+              <h2 id="instant" className="text-lg font-semibold">Fund instantly with Paystack</h2>
+              <p className="text-sm text-white/85">Card, bank transfer or USSD. Credited automatically, no receipt needed.</p>
+            </div>
+            <span className="ml-auto hidden rounded-full bg-white/20 px-3 py-1 text-xs font-bold sm:block">Recommended</span>
+          </div>
+          <div className="max-w-lg p-6"><PaystackTopup /></div>
+        </section>
+      )}
+
+      {instant && <h2 className="pt-2 text-sm font-semibold uppercase tracking-wide text-muted">Or pay by bank transfer</h2>}
 
       {/* Step 1: where to pay */}
       <section aria-labelledby="pay-to" className="card p-6">

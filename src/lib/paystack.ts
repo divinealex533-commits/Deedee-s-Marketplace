@@ -81,7 +81,7 @@ export async function upsertSubaccount(opts: { existing?: string | null; busines
  * Starts a payment. transactionCharge (kobo) is exactly what the site keeps;
  * the rest settles to the seller's subaccount, which also pays Paystack's fee (bearer: subaccount).
  */
-export async function initTransaction(opts: { email: string; amount: number; reference: string; subaccount: string; transactionCharge: number; callbackUrl: string; metadata?: Record<string, unknown> }) {
+export async function initTransaction(opts: { email: string; amount: number; reference: string; subaccount?: string; transactionCharge?: number; callbackUrl: string; metadata?: Record<string, unknown> }) {
   return api<{ authorization_url: string; reference: string }>('/transaction/initialize', {
     method: 'POST',
     body: {
@@ -90,12 +90,21 @@ export async function initTransaction(opts: { email: string; amount: number; ref
       currency: 'NGN',
       reference: opts.reference,
       callback_url: opts.callbackUrl,
-      subaccount: opts.subaccount,
-      transaction_charge: opts.transactionCharge,
-      bearer: 'subaccount',
+      ...(opts.subaccount ? { subaccount: opts.subaccount, transaction_charge: opts.transactionCharge, bearer: 'subaccount' } : {}),
       metadata: opts.metadata,
     },
   });
+}
+
+/**
+ * What the customer pays so their wallet gets exactly `credit` after Paystack's local fee
+ * (1.5% + ₦100, ₦100 waived under ₦2,500, capped at ₦2,000). All in kobo.
+ */
+export function topupCharge(credit: number) {
+  const withHundred = credit >= 250000 ? credit + 10000 : credit;
+  let charge = Math.ceil(withHundred / (1 - 0.015));
+  if (charge - credit > 200000) charge = credit + 200000;
+  return { charge, fee: charge - credit };
 }
 
 export async function verifyTransaction(reference: string) {

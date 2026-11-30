@@ -56,3 +56,20 @@ export async function submitDeposit(_: FormState, fd: FormData): Promise<FormSta
   revalidatePath('/dashboard/wallet');
   return { ok: `Thanks! We’ve received your proof for ${naira(amount * 100)}. Your wallet will be credited once we confirm it, usually within minutes.` };
 }
+
+/** Fund wallet with Paystack (card, transfer, USSD): credited automatically once paid. */
+export async function fundWithPaystack(_: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireUser();
+  if (user.role === 'ADMIN') return { error: 'Admin accounts don’t need a wallet.' };
+  const { paystackEnabled } = await import('@/lib/paystack');
+  if (!paystackEnabled()) return { error: 'Paystack isn’t available right now. Please pay by bank transfer.' };
+  const amount = Math.floor(Number(fd.get('amount')));
+  if (!Number.isFinite(amount) || amount < 500) return { error: 'The minimum top-up is ₦500.' };
+  if (amount > 1_000_000) return { error: 'The maximum top-up at once is ₦1,000,000.' };
+  if (!rateLimit(`topup:${user.id}`, 10, 10 * 60 * 1000)) return { error: 'Too many tries. Wait a few minutes and try again.' };
+  const { startTopup } = await import('@/lib/topup');
+  const r = await startTopup(user, amount * 100);
+  if (!r.ok) return { error: `Paystack: ${r.error}` };
+  const { redirect } = await import('next/navigation');
+  redirect(r.url);
+}

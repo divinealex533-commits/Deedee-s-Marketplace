@@ -100,6 +100,14 @@ export default async function CheckoutPage({ params, searchParams }: { params: P
           </div>
           <p className="mt-1 text-sm text-muted">Card, bank transfer or USSD on Paystack. Your logins appear here the moment you pay.</p>
           <div className="mt-5"><PaystackPay checkoutId={c.id} label={`Pay ${naira(c.amount)} with Paystack`} /></div>
+          {user.balance >= c.amount ? (
+            <div className="mt-4 border-t border-line pt-4">
+              <p className="mb-2 text-sm text-muted">Or pay from your wallet ({naira(user.balance)}):</p>
+              <WalletPay checkoutId={c.id} label={`Pay ${naira(c.amount)} from wallet`} />
+            </div>
+          ) : user.balance > 0 ? (
+            <p className="mt-3 text-center text-[13px] text-muted">Your wallet has {naira(user.balance)}, which isn’t enough for this order.</p>
+          ) : null}
           <p className="mt-3 text-center text-[13px] text-muted">Payments are processed by Paystack. This item is sold by a seller on DeeDee’s and protected by our refund policy.</p>
           <form action={cancelMyCheckout} className="mt-4 text-center">
             <input type="hidden" name="checkoutId" value={c.id} />

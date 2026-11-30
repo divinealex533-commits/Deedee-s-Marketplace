@@ -160,8 +160,8 @@ export default function BuyPanel({
         <div className="flex items-center gap-3 rounded-2xl border-2 border-accent bg-accent/10 p-4">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent/15"><Lock className="h-5 w-5 text-accent-text" aria-hidden="true" /></span>
           <div className="min-w-0 flex-1">
-            <div className="font-semibold text-white">Card, bank transfer or USSD</div>
-            <div className="text-sm text-muted">Secure payment by Paystack on the next step</div>
+            <div className="font-semibold text-white">Paystack or wallet</div>
+            <div className="text-sm text-muted">Card, transfer or USSD by Paystack{balance >= total ? `, or your wallet (${naira(balance)})` : ''}, on the next step</div>
           </div>
         </div>
       ) : (

@@ -57,6 +57,13 @@ export default async function DepositsPage({ searchParams }: { searchParams: Pro
         <div className="space-y-4">
           {deposits.map((d) => (
             <article key={d.id} className="card flex flex-wrap gap-6 p-5">
+              {d.senderName === 'Paystack' && d.note.startsWith('WL') ? (
+                <div className="flex w-full shrink-0 flex-col items-center justify-center gap-2 rounded-xl border border-success/40 bg-[#0F3B2C]/40 p-6 text-center sm:w-48">
+                  <span className="text-3xl" aria-hidden="true">💳</span>
+                  <span className="font-semibold text-success">Paid on Paystack</span>
+                  <span className="break-all font-mono text-[11px] text-muted">{d.note}</span>
+                </div>
+              ) : (
               <a
                 href={`/api/deposits/${d.id}/proof`}
                 target="_blank"
@@ -68,6 +75,7 @@ export default async function DepositsPage({ searchParams }: { searchParams: Pro
                 <img src={`/api/deposits/${d.id}/proof`} alt={`Receipt from ${d.user.name}`} loading="lazy" className="h-64 w-full object-contain sm:h-56" />
                 <span className="block border-t border-line py-1.5 text-center text-xs text-accent-text">Open full size</span>
               </a>
+              )}
 
               <div className="min-w-0 flex-[1_1_260px] space-y-3">
                 <div className="flex flex-wrap items-baseline gap-x-3">

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { confirmPaystackPayment } from '@/lib/checkout';
 import { validWebhook } from '@/lib/paystack';
+import { confirmTopup, isTopupRef } from '@/lib/topup';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +16,8 @@ export async function POST(req: NextRequest) {
     return new NextResponse('Bad JSON', { status: 400 });
   }
   if (event.event === 'charge.success' && event.data?.reference) {
-    await confirmPaystackPayment(event.data.reference).catch((e) => console.error('[paystack webhook]', e));
+    const ref = event.data.reference;
+    await (isTopupRef(ref) ? confirmTopup(ref) : confirmPaystackPayment(ref)).catch((e) => console.error('[paystack webhook]', e));
   }
   return NextResponse.json({ received: true });
 }

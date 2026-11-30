@@ -4,6 +4,7 @@ import { autoCompleteOrders } from '@/lib/orders';
 import { expireCheckouts } from '@/lib/checkout';
 import { pauseExpiredSellers } from '@/lib/seller';
 import { sweepPaystackPayments } from '@/lib/checkout';
+import { sweepTopups } from '@/lib/topup';
 import { checkPendingSupplierOrders, getJosixConfig, syncJosix } from '@/lib/josix';
 
 export const dynamic = 'force-dynamic';
@@ -19,7 +20,7 @@ export async function GET(req: NextRequest) {
   const completed = await autoCompleteOrders();
   const expired = await expireCheckouts();
   const sellerListingsPaused = await pauseExpiredSellers();
-  const paystackRecovered = await sweepPaystackPayments().catch(() => 0);
+  const paystackRecovered = (await sweepPaystackPayments().catch(() => 0)) + (await sweepTopups().catch(() => 0));
   // JosixLog: refresh prices/stock and chase any orders still waiting
   const josix = await getJosixConfig();
   const supplierSync = josix.apiKey ? await syncJosix().catch(() => null) : null;
