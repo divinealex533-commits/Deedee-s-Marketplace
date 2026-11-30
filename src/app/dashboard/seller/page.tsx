@@ -101,6 +101,23 @@ export default async function SellerHubPage() {
       </div>
       {modeSwitch}
 
+      {/* ── Automatic payouts prompt ── */}
+      {split && !user.paystackSubaccount && (
+        <a href="#bank" className="theme-fixed flex flex-wrap items-center gap-4 rounded-3xl border border-success/50 bg-gradient-to-r from-[#0B3B2A] to-[#11543B] p-5 text-white shadow-lg transition hover:brightness-110">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-2xl" aria-hidden="true">🏦</span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-display text-lg font-bold">Turn on automatic payouts</span>
+            <span className="block text-sm text-white/85">Add your bank once. When customers pay for your products, your money goes straight to your bank with no withdrawals and no waiting.</span>
+          </span>
+          <span className="btn bg-white text-[#0B3B2A]">Add my bank <ArrowRight className="h-4 w-4" aria-hidden="true" /></span>
+        </a>
+      )}
+      {split && user.paystackSubaccount && (
+        <p className="flex items-center gap-2 rounded-2xl border border-success/40 bg-success/10 px-4 py-3 text-sm text-success">
+          <span aria-hidden="true">🟢</span> Automatic payouts are on. Paystack sales go straight to your bank.
+        </p>
+      )}
+
       {/* ── Shop link ── */}
       <section aria-labelledby="shop" className="card overflow-hidden">
         <div className="theme-fixed flex flex-wrap items-center gap-4 bg-gradient-to-br from-[#1E1466] via-[#3A22B8] to-accent p-5 text-white">
