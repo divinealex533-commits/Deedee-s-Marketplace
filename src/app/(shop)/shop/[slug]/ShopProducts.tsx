@@ -24,8 +24,8 @@ type Sort = 'popular' | 'new' | 'low' | 'high';
 
 const naira = (kobo: number) => '₦' + (kobo / 100).toLocaleString('en-NG', { maximumFractionDigits: 2 });
 
-export default function ShopProducts({ items, buyBase, loggedIn, accent }: { items: ShopItem[]; buyBase: string; loggedIn: boolean; accent: string }) {
-  const [q, setQ] = useState('');
+export default function ShopProducts({ items, buyBase, loggedIn, accent, initialQuery = '' }: { items: ShopItem[]; buyBase: string; loggedIn: boolean; accent: string; initialQuery?: string }) {
+  const [q, setQ] = useState(initialQuery);
   const [platform, setPlatform] = useState<string | null>(null);
   const [sort, setSort] = useState<Sort>('popular');
 

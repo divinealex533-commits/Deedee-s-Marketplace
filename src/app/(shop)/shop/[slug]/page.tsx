@@ -1,10 +1,11 @@
+import type { CSSProperties } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowRight, BadgeCheck, ChevronDown, CreditCard, Search, ShieldCheck, Star, Zap } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, CreditCard, Gem, Headphones, Heart, Send, ShieldCheck, ShoppingCart, Sparkle, Star, Zap } from 'lucide-react';
 import { SiWhatsapp } from 'react-icons/si';
 import { getSession } from '@/lib/auth';
 import { naira } from '@/lib/format';
-import { SITE_URL } from '@/lib/site';
+import { SITE_URL, telegramLink, whatsappLink } from '@/lib/site';
 import { getShop, shopDisplayName, shopIsOpen, shopLinks } from '@/lib/shop';
 import { shopTheme } from '@/lib/shopTheme';
 import { reviewAuthor } from '@/lib/reviews';
@@ -38,57 +39,89 @@ export default async function ShopHome({ params }: { params: Promise<{ slug: str
 
   return (
     <>
-      {/* ── Hero: compact, so products show on the first screen ── */}
-      <section className="theme-fixed relative overflow-hidden text-white" style={{ background: `linear-gradient(140deg, ${theme.from} 0%, ${theme.via} 60%, ${theme.to} 100%)` }}>
-        <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-28 h-80 w-80 rounded-full blur-3xl" style={{ background: `${theme.to}66` }} />
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.06]" style={{ backgroundImage: 'radial-gradient(white 1px, transparent 1px)', backgroundSize: '20px 20px' }} />
-        <div className="container-x relative pb-14 pt-7 sm:pb-20 sm:pt-12">
-          <div className="flex items-center gap-4">
-            <div className="rounded-[22px] bg-white/15 p-1 shadow-xl shadow-black/30 ring-1 ring-white/20">
-              <ShopLogo shop={shop} className="h-16 w-16 sm:h-20 sm:w-20" text="text-3xl" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="flex items-center gap-2 font-display text-[clamp(26px,6vw,46px)] font-bold leading-tight">
-                <span className="truncate">{name}</span>
-                {open && <BadgeCheck className="h-6 w-6 shrink-0 sm:h-7 sm:w-7" aria-label="Verified seller" />}
-              </h1>
-              <p className="mt-0.5 text-sm text-white/75">{open ? 'Verified seller' : 'On a short break'} · Since {since}</p>
+      {/* ── Hero ── */}
+      <section className="theme-fixed relative overflow-hidden text-white" style={{ background: `linear-gradient(120deg, ${theme.from} 0%, ${theme.via} 55%, ${theme.to} 100%)` }}>
+        <div aria-hidden="true" className="pointer-events-none absolute -right-24 top-10 h-96 w-96 rounded-full blur-3xl" style={{ background: `${theme.to}88` }} />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-[140%] -translate-x-1/2 rounded-[50%] bg-white/5" />
+        <div className="container-x relative grid items-center gap-6 py-10 md:grid-cols-[1.1fr_1fr] md:py-16">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#22C55E] px-3 py-1 text-[13px] font-bold text-white shadow-md">
+              <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" /> {open ? 'Verified Seller' : 'Back soon'}
+            </span>
+            <h1 className="mt-4 font-display font-extrabold leading-[1.02] tracking-tight">
+              <span className="block text-[clamp(30px,6vw,52px)]">Welcome to</span>
+              <span className="mt-1 flex items-center gap-3 text-[clamp(40px,9vw,76px)]">
+                <span className="min-w-0 break-words">{name}</span>
+                {open && (
+                  <span className="flex h-[0.62em] w-[0.62em] shrink-0 items-center justify-center rounded-full shadow-lg" style={{ background: theme.to }}>
+                    <Check className="h-1/2 w-1/2" strokeWidth={3.5} aria-label="Verified" />
+                  </span>
+                )}
+              </span>
+            </h1>
+            <p className="mt-4 max-w-lg text-[clamp(17px,2.2vw,22px)] font-semibold leading-snug text-white/95">
+              Your <span className="text-[#C9BDFF]">one-stop shop</span> for quality products at the best prices!
+            </p>
+            <ul className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-[14px] font-medium text-white/90">
+              <li className="flex items-center gap-2"><Gem className="h-4 w-4" aria-hidden="true" /> Premium Quality</li>
+              <li className="flex items-center gap-2"><Zap className="h-4 w-4" aria-hidden="true" /> Great Prices</li>
+              <li className="flex items-center gap-2"><Headphones className="h-4 w-4" aria-hidden="true" /> Reliable Support</li>
+            </ul>
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              <Link href={L.products} className="inline-flex items-center gap-2.5 rounded-full px-7 py-4 text-base font-bold text-white shadow-xl transition hover:brightness-110" style={{ background: `linear-gradient(90deg, ${theme.to}, ${theme.via})`, boxShadow: `0 12px 28px ${theme.from}aa` }}>
+                <ShoppingCart className="h-5 w-5" aria-hidden="true" /> Shop Now <ArrowRight className="h-5 w-5" aria-hidden="true" />
+              </Link>
+              <a href={share} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-5 py-4 text-sm font-semibold text-white hover:bg-white/20">
+                <SiWhatsapp className="h-4 w-4" aria-hidden="true" /> Share
+              </a>
             </div>
           </div>
 
-          {shop.shopBio && <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-white/90 sm:text-lg">{shop.shopBio}</p>}
-
-          <dl className="mt-5 grid max-w-md grid-cols-3 divide-x divide-white/15 rounded-2xl ring-1 ring-white/15" style={{ background: 'rgba(255,255,255,0.09)' }}>
-            {stats.map((s) => (
-              <div key={s.label} className="px-3 py-3 text-center">
-                <dd className="font-display text-xl font-bold leading-none sm:text-2xl">{s.value}</dd>
-                <dt className="mt-1 text-[12px] text-white/70">{s.label}</dt>
+          {/* Art: cart + shop bag */}
+          <div aria-hidden="true" className="relative mx-auto h-[250px] w-full max-w-[420px] sm:h-[320px] md:h-[380px]">
+            <span className="absolute left-[6%] top-[8%] h-2 w-9 -rotate-[35deg] rounded-full bg-white/40" />
+            <span className="absolute left-[14%] top-[3%] h-2 w-6 -rotate-[60deg] rounded-full bg-white/30" />
+            <Sparkle className="absolute right-[34%] top-[6%] h-6 w-6 fill-white text-white opacity-80" />
+            <Sparkle className="absolute bottom-[30%] right-[1%] h-5 w-5 fill-white text-white opacity-70" />
+            <span className="dd-bob absolute right-[2%] top-[2%] flex h-14 w-14 items-center justify-center rounded-2xl shadow-xl" style={{ background: `linear-gradient(140deg, ${theme.to}, ${theme.via})`, '--r': '12deg' } as CSSProperties}>
+              <Heart className="h-7 w-7 fill-white text-white" />
+            </span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/shop/hero-cart.webp"
+              alt=""
+              className="absolute bottom-[4%] left-0 w-[64%] drop-shadow-2xl"
+              style={{ WebkitMaskImage: 'radial-gradient(circle at 50% 50%, black 58%, transparent 74%)', maskImage: 'radial-gradient(circle at 50% 50%, black 58%, transparent 74%)' }}
+            />
+            {/* Bag with the shop's letter */}
+            <div className="absolute bottom-[10%] right-[6%] w-[42%]">
+              <div className="mx-auto h-12 w-[52%] rounded-t-full border-[7px] border-b-0" style={{ borderColor: `${theme.to}` }} />
+              <div className="-mt-1 flex aspect-[5/6] items-center justify-center rounded-b-3xl rounded-t-xl font-display text-[clamp(56px,10vw,96px)] font-extrabold text-white shadow-2xl" style={{ background: `linear-gradient(150deg, ${theme.to}, ${theme.via})` }}>
+                {name.slice(0, 1).toUpperCase()}
               </div>
-            ))}
-          </dl>
-
-          <div className="mt-5 flex max-w-md gap-2">
-            <Link href={L.products} className="btn flex-1 bg-white py-3.5 text-base font-semibold shadow-lg shadow-black/20 hover:bg-white/90" style={{ color: theme.ink }}>
-              Shop now <ArrowRight className="h-5 w-5" aria-hidden="true" />
-            </Link>
-            <a href={share} target="_blank" rel="noopener noreferrer" aria-label="Share this shop on WhatsApp" className="btn w-14 shrink-0 border border-white/30 bg-white/10 text-white hover:bg-white/20">
-              <SiWhatsapp className="h-5 w-5" aria-hidden="true" />
-            </a>
+            </div>
+            <span className="absolute bottom-0 right-0 flex -rotate-6 items-center gap-2 rounded-2xl px-4 py-2.5 text-white shadow-2xl ring-1 ring-white/20" style={{ background: `linear-gradient(140deg, ${theme.to}, ${theme.via})` }}>
+              <Heart className="h-6 w-6 shrink-0 fill-white text-white" />
+              <span className="font-display text-[15px] font-bold leading-tight">Shop Smart<br />Shop {name.length > 14 ? name.slice(0, 14) + '…' : name}</span>
+            </span>
           </div>
         </div>
       </section>
 
-      {/* ── Search bar (opens the full product list) ── */}
-      <div className="container-x relative -mt-7 sm:-mt-8">
-        <Link href={L.products} className="flex items-center gap-3 rounded-2xl border border-line2 bg-panel px-4 py-4 text-muted shadow-2xl shadow-black/40 transition hover:border-line2 hover:text-soft">
-          <Search className="h-5 w-5 shrink-0" style={{ color: theme.to }} aria-hidden="true" />
-          <span className="flex-1 truncate">Search {name}…</span>
-          <span className="hidden rounded-lg bg-panel2 px-2 py-1 text-[12px] font-semibold text-soft sm:inline">{items.length} products</span>
-        </Link>
+      {/* ── Quick numbers ── */}
+      <div className="container-x relative -mt-6">
+        <dl className="mx-auto grid max-w-3xl grid-cols-3 divide-x divide-line rounded-2xl border border-line2 bg-panel shadow-2xl shadow-black/40">
+          {stats.map((st) => (
+            <div key={st.label} className="px-2 py-4 text-center">
+              <dd className="font-display text-xl font-bold text-white sm:text-2xl">{st.value}</dd>
+              <dt className="mt-0.5 text-[12px] text-muted sm:text-[13px]">{st.label}</dt>
+            </div>
+          ))}
+        </dl>
       </div>
 
       {/* ── Featured (up to 8) ── */}
-      <section aria-labelledby="feat-h" className="container-x pt-8">
+      <section aria-labelledby="feat-h" className="container-x pt-10">
         <div className="flex items-end justify-between gap-3">
           <h2 id="feat-h" className="font-display text-xl font-bold text-white sm:text-2xl">Featured</h2>
           <Link href={L.products} className="inline-flex items-center gap-1 text-sm font-semibold" style={{ color: theme.to }}>
@@ -153,15 +186,34 @@ export default async function ShopHome({ params }: { params: Promise<{ slug: str
         </ul>
       </section>
 
+      {/* ── About ── */}
+      <section id="about" aria-labelledby="about-h" className="container-x scroll-mt-36 pt-12">
+        <div className="card flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:p-8">
+          <ShopLogo shop={shop} className="h-20 w-20" text="text-4xl" />
+          <div className="min-w-0 flex-1">
+            <h2 id="about-h" className="font-display text-xl font-bold text-white sm:text-2xl">About {name}</h2>
+            <p className="mt-2 text-soft">{shop.shopBio || `${name} sells quality products with instant delivery.`}</p>
+            <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
+              <span>{open ? '✓ Verified seller' : 'On a short break'}</span>
+              <span>Selling since {since}</span>
+              <span>{sold.toLocaleString()} sold</span>
+              {customers > 0 && <span>{customers.toLocaleString()} customer{customers === 1 ? '' : 's'}</span>}
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* ── Reviews (swipe on phones) ── */}
-      {quotes.length > 0 && (
-        <section aria-labelledby="reviews-h" className="pt-10">
+      <section id="reviews" aria-labelledby="reviews-h" className="scroll-mt-36 pt-12">
           <div className="container-x flex items-center justify-between gap-3">
             <h2 id="reviews-h" className="font-display text-xl font-bold text-white sm:text-2xl">Customer reviews</h2>
-            <span className="inline-flex items-center gap-1 text-sm font-semibold text-soft">
-              <Star className="h-4 w-4 fill-[#F5B301] text-[#F5B301]" aria-hidden="true" /> {avg.toFixed(1)} · {reviews.length}
-            </span>
+            {reviews.length > 0 && (
+              <span className="inline-flex items-center gap-1 text-sm font-semibold text-soft">
+                <Star className="h-4 w-4 fill-[#F5B301] text-[#F5B301]" aria-hidden="true" /> {avg.toFixed(1)} · {reviews.length}
+              </span>
+            )}
           </div>
+          {quotes.length > 0 ? (
           <ul className="container-x mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 [scrollbar-width:none]">
             {quotes.map((r) => (
               <li key={r.id} className="card flex w-[80%] shrink-0 snap-start flex-col gap-2 p-4 sm:w-[340px]">
@@ -175,8 +227,10 @@ export default async function ShopHome({ params }: { params: Promise<{ slug: str
               </li>
             ))}
           </ul>
+          ) : (
+            <p className="container-x mt-3 text-muted">No reviews yet. Buyers can rate their order after they buy.</p>
+          )}
         </section>
-      )}
 
       {/* ── FAQ ── */}
       <section aria-labelledby="faq-h" className="container-x pt-10">
@@ -196,6 +250,26 @@ export default async function ShopHome({ params }: { params: Promise<{ slug: str
               <p className="mt-2 text-[15px] text-muted">{a}</p>
             </details>
           ))}
+        </div>
+      </section>
+
+      {/* ── Contact ── */}
+      <section id="contact" aria-labelledby="contact-h" className="container-x scroll-mt-36 pt-12">
+        <h2 id="contact-h" className="font-display text-xl font-bold text-white sm:text-2xl">Contact &amp; support</h2>
+        <p className="mt-1 text-muted">Questions about a product or an order? Support replies fast, any time.</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <a href={whatsappLink(`Hi, I have a question about ${name}`)} target="_blank" rel="noopener noreferrer" className="card flex items-center gap-3 p-4 transition hover:border-line2">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-whatsapp text-white"><SiWhatsapp className="h-5 w-5" aria-hidden="true" /></span>
+            <span><span className="block font-semibold text-white">WhatsApp</span><span className="text-sm text-muted">Chat with support</span></span>
+          </a>
+          <a href={telegramLink} target="_blank" rel="noopener noreferrer" className="card flex items-center gap-3 p-4 transition hover:border-line2">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#229ED9] text-white"><Send className="h-5 w-5" aria-hidden="true" /></span>
+            <span><span className="block font-semibold text-white">Telegram</span><span className="text-sm text-muted">Message support</span></span>
+          </a>
+          <Link href={L.orders} className="card flex items-center gap-3 p-4 transition hover:border-line2">
+            <span className="theme-fixed flex h-11 w-11 items-center justify-center rounded-xl text-white" style={{ background: theme.to }}><ShoppingCart className="h-5 w-5" aria-hidden="true" /></span>
+            <span><span className="block font-semibold text-white">My orders</span><span className="text-sm text-muted">Report a problem with an order</span></span>
+          </Link>
         </div>
       </section>
 
