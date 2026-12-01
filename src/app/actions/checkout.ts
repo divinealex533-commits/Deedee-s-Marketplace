@@ -11,10 +11,23 @@ import { prisma } from '@/lib/db';
 import { buyFromSupplier } from '@/lib/josix';
 
 /** "Checkout" button: reserve the items and open the checkout page. */
+/** Where a checkout's pages live: inside the seller's shop website, or the main dashboard. */
+async function checkoutHome(id: string) {
+  const c = await prisma.checkout.findUnique({ where: { id }, select: { shopSlug: true } });
+  return c?.shopSlug ? { page: `/shop/${c.shopSlug}/checkout/${id}`, orders: `/shop/${c.shopSlug}/orders` } : { page: `/dashboard/checkout/${id}`, orders: '/dashboard/orders' };
+}
+
 export async function beginCheckout(fd: FormData) {
   const user = await requireUser();
   const listingId = String(fd.get('listingId') ?? '');
-  const back = `/dashboard/marketplace/${listingId}`;
+  // Bought from a seller's shop website: stay inside the shop (only if the product really is that seller's)
+  const wantShop = String(fd.get('shop') ?? '').toLowerCase();
+  const shopSlug = wantShop
+    ? (await prisma.listing.findFirst({ where: { id: listingId, seller: { shopSlug: wantShop } }, select: { id: true } }))
+      ? wantShop
+      : null
+    : null;
+  const back = shopSlug ? `/shop/${shopSlug}/p/${listingId}` : `/dashboard/marketplace/${listingId}`;
   if (user.role === 'ADMIN') redirect(`${back}?error=admin`);
   if (!rateLimit(`checkout:${user.id}`, 15, 60 * 1000)) redirect(`${back}?error=slow`);
 
@@ -34,8 +47,9 @@ export async function beginCheckout(fd: FormData) {
     ids: fd.getAll('ids').map(String),
   });
   if (!result.ok) redirect(`${back}?error=${result.error === 'invalid' ? 'stock' : result.error}`);
+  if (shopSlug) await prisma.checkout.update({ where: { id: result.id }, data: { shopSlug } });
   revalidatePath('/dashboard', 'layout');
-  redirect(`/dashboard/checkout/${result.id}`);
+  redirect(shopSlug ? `/shop/${shopSlug}/checkout/${result.id}` : `/dashboard/checkout/${result.id}`);
 }
 
 export async function submitCheckoutProof(_: FormState, fd: FormData): Promise<FormState> {
@@ -67,7 +81,7 @@ export async function payWithWallet(_: FormState, fd: FormData): Promise<FormSta
   const r = await payCheckoutWithWallet(user.id, id);
   if (!r.ok) return { error: r.error };
   revalidatePath('/dashboard', 'layout');
-  redirect(`/dashboard/checkout/${id}`);
+  redirect((await checkoutHome(id)).page);
 }
 
 export async function cancelMyCheckout(fd: FormData) {
@@ -75,7 +89,7 @@ export async function cancelMyCheckout(fd: FormData) {
   const id = String(fd.get('checkoutId') ?? '');
   await cancelCheckout(user.id, id);
   revalidatePath('/dashboard', 'layout');
-  redirect('/dashboard/orders');
+  redirect((await checkoutHome(id)).orders);
 }
 
 // ── Admin ────────────────────────────────────────────

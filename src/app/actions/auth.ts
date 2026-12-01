@@ -38,7 +38,7 @@ const signupSchema = z
 const referralCode = () => 'DD' + crypto.randomBytes(3).toString('hex').toUpperCase();
 
 /** A seller's shop page: customers go back to it after logging in or signing up. */
-const SHOP_PATH = /^\/shop\/[a-z0-9-]{3,40}(#products)?$/;
+const SHOP_PATH = /^\/shop\/[a-z0-9-]{3,40}(\/(products|orders|p\/[a-z0-9]+|checkout\/[a-z0-9]+))?(#products)?$/;
 
 export async function signup(_: FormState, fd: FormData): Promise<FormState> {
   if (!rateLimit(`signup:${await clientIp()}`, 10, 60 * 60 * 1000)) {
@@ -131,6 +131,13 @@ export async function login(_: FormState, fd: FormData): Promise<FormState> {
   if (SHOP_PATH.test(next)) redirect(next);
   // Sellers choose whether to open their shop or shop as a buyer
   redirect(user.accountType === 'SELLER' ? '/dashboard/choose' : '/dashboard?welcome=back');
+}
+
+/** Log out from a seller's shop website and stay on that shop. */
+export async function shopLogout(fd: FormData) {
+  const slug = String(fd.get('shop') ?? '').toLowerCase();
+  await destroySession();
+  redirect(/^[a-z0-9-]{3,40}$/.test(slug) ? `/shop/${slug}` : '/');
 }
 
 export async function logout() {

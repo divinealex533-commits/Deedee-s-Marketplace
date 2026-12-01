@@ -22,7 +22,7 @@ const LABELS = ['Use 8+ characters with letters and numbers', 'Weak', 'Fair', 'G
 const COLORS = ['bg-line', 'bg-danger', 'bg-warn', 'bg-success', 'bg-success'];
 const TEXT = ['text-muted', 'text-danger', 'text-warn', 'text-success', 'text-success'];
 
-export default function SignupForm({ referral, next = '' }: { referral: string; next?: string }) {
+export default function SignupForm({ referral, next = '', buyerOnly = false, loginHref = '/login' }: { referral: string; next?: string; buyerOnly?: boolean; loginHref?: string }) {
   const { state, pending, onSubmit } = useActionForm(signup);
   const [type, setType] = useState<'BUYER' | 'SELLER'>('BUYER');
   const [pw, setPw] = useState('');
@@ -31,10 +31,11 @@ export default function SignupForm({ referral, next = '' }: { referral: string; 
 
   return (
     <form onSubmit={onSubmit} className="mt-6 space-y-4">
+      <input type="hidden" name="accountType" value={buyerOnly ? 'BUYER' : type} />
+      <input type="hidden" name="next" value={next} />
+      {!buyerOnly && (
       <fieldset>
         <legend className="label">I want to</legend>
-        <input type="hidden" name="accountType" value={type} />
-        <input type="hidden" name="next" value={next} />
         <div className="grid grid-cols-2 gap-2.5">
           {([
             ['BUYER', 'Buy', 'Browse & purchase', ShoppingBag],
@@ -60,6 +61,7 @@ export default function SignupForm({ referral, next = '' }: { referral: string; 
           ))}
         </div>
       </fieldset>
+      )}
 
       <div>
         <label htmlFor="name" className="label">Full name</label>
@@ -112,7 +114,7 @@ export default function SignupForm({ referral, next = '' }: { referral: string; 
         Create account <ArrowRight className="h-[18px] w-[18px] transition group-hover:translate-x-0.5" aria-hidden="true" />
       </SubmitButton>
       <p className="text-center text-sm text-muted">
-        Already have an account? <Link href="/login" className="font-semibold text-accent-text hover:text-white">Log in</Link>
+        Already have an account? <Link href={loginHref} className="font-semibold text-accent-text hover:text-white">Log in</Link>
       </p>
     </form>
   );

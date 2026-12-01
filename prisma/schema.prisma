@@ -401,6 +401,8 @@ model Checkout {
   reviewedAt    DateTime?
   /// Paystack reference of the latest card/transfer payment attempt (seller products, split payments)
   paystackRef   String?
+  /// Set when the customer bought from a seller's shop website (/shop/<slug>): keeps them inside the shop
+  shopSlug      String?
   credentials   Credential[]
   orders        Order[]
   createdAt     DateTime       @default(now())

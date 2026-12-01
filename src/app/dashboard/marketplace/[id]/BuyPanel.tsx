@@ -20,6 +20,7 @@ export default function BuyPanel({
   items,
   walletOnly = false,
   card = false,
+  shop,
 }: {
   listingId: string;
   price: number;
@@ -31,6 +32,8 @@ export default function BuyPanel({
   walletOnly?: boolean;
   /** Seller product paid on Paystack (split): no wallet */
   card?: boolean;
+  /** Bought from this seller's shop website: checkout stays inside the shop */
+  shop?: string;
 }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [qty, setQty] = useState(1);
@@ -60,6 +63,7 @@ export default function BuyPanel({
   return (
     <form action={beginCheckout} className="mt-5 space-y-5">
       <input type="hidden" name="listingId" value={listingId} />
+      {shop && <input type="hidden" name="shop" value={shop} />}
       <input type="hidden" name="qty" value={count} />
       {ids.map((id) => <input key={id} type="hidden" name="ids" value={id} />)}
 

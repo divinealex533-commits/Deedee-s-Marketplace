@@ -9,7 +9,7 @@ import PasswordInput from '@/components/PasswordInput';
 import SubmitButton from '@/components/SubmitButton';
 import { useActionForm } from '@/components/useActionForm';
 
-export default function LoginForm({ next }: { next: string }) {
+export default function LoginForm({ next, signupHref = '/signup' }: { next: string; signupHref?: string }) {
   const { state, pending, onSubmit } = useActionForm(login);
   return (
     <form onSubmit={onSubmit} className="mt-7 space-y-5">
@@ -34,7 +34,7 @@ export default function LoginForm({ next }: { next: string }) {
         Log in <ArrowRight className="h-[18px] w-[18px] transition group-hover:translate-x-0.5" aria-hidden="true" />
       </SubmitButton>
       <p className="text-center text-sm text-muted">
-        Don’t have an account? <Link href="/signup" className="font-semibold text-accent-text hover:text-white">Sign up free</Link>
+        Don’t have an account? <Link href={signupHref} className="font-semibold text-accent-text hover:text-white">Sign up free</Link>
       </p>
     </form>
   );
