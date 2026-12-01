@@ -131,6 +131,10 @@ model User {
   shopName      String?
   shopSlug      String?
   shopBio       String?
+  /// Shop page colour theme (see lib/shopTheme)
+  shopColor     String?
+  /// Seller chose to show their profile photo as the shop logo (public)
+  shopShowPhoto Boolean @default(false)
   /// Paystack: bank code of the payout account and the split "subaccount" that receives sellers' share
   payoutBankCode     String?
   paystackSubaccount String?

@@ -9,6 +9,7 @@ import { naira } from '@/lib/format';
 import { imageType, readImage } from '@/lib/image';
 import { rateLimit } from '@/lib/ratelimit';
 import { getSellerConfig, sellerActive } from '@/lib/seller';
+import { isShopTheme } from '@/lib/shopTheme';
 import { announceStock } from '@/lib/telegram';
 import type { FormState } from './types';
 
@@ -250,12 +251,15 @@ export async function saveShopSettings(_: FormState, fd: FormData): Promise<Form
   const shopBio = String(fd.get('shopBio') ?? '').trim().slice(0, 200);
   const wanted = slugify(String(fd.get('shopSlug') ?? '') || shopName);
   if (shopName.length < 2) return { error: 'Give your shop a name, e.g. Blessing Gadgets.' };
-  if (/deedee/i.test(shopName) && !/on deedee/i.test(shopName)) return { error: 'Please use your own shop name. “DeeDee’s” is added for you on the page.' };
+  if (/deedee/i.test(shopName) && !/on deedee/i.test(shopName)) return { error: 'Please use your own shop name.' };
   if (wanted.length < 3) return { error: 'The link needs at least 3 letters or numbers.' };
   if (RESERVED.has(wanted)) return { error: 'That link is reserved. Try another.' };
   const taken = await prisma.user.findFirst({ where: { shopSlug: wanted, id: { not: user.id } }, select: { id: true } });
   if (taken) return { error: `deedeesmarketplace.org/shop/${wanted} is taken. Try another.` };
-  await prisma.user.update({ where: { id: user.id }, data: { shopName, shopSlug: wanted, shopBio } });
+  const color = String(fd.get('shopColor') ?? '');
+  const shopColor = isShopTheme(color) ? color : user.shopColor;
+  const shopShowPhoto = fd.get('shopShowPhoto') === 'on';
+  await prisma.user.update({ where: { id: user.id }, data: { shopName, shopSlug: wanted, shopBio, shopColor, shopShowPhoto } });
   revalidatePath('/dashboard/seller');
   revalidatePath(`/shop/${wanted}`);
   return { ok: `Saved. Your shop link is deedeesmarketplace.org/shop/${wanted}` };

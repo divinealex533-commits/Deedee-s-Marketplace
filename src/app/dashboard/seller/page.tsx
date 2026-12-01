@@ -15,6 +15,7 @@ import { PlatformTile } from '@/components/PlatformIcon';
 import Stars from '@/components/Stars';
 import { becomeSeller, requestWithdrawal, savePayoutDetails, saveShopSettings, submitSellerPayment } from '@/app/actions/seller';
 import { SITE_URL } from '@/lib/site';
+import { SHOP_THEMES, shopTheme } from '@/lib/shopTheme';
 
 export const metadata = { title: 'Seller hub' };
 export const dynamic = 'force-dynamic';
@@ -120,13 +121,13 @@ export default async function SellerHubPage() {
 
       {/* ── Shop link ── */}
       <section aria-labelledby="shop" className="card overflow-hidden">
-        <div className="theme-fixed flex flex-wrap items-center gap-4 bg-gradient-to-br from-[#1E1466] via-[#3A22B8] to-accent p-5 text-white">
+        <div className="theme-fixed flex flex-wrap items-center gap-4 p-5 text-white" style={{ background: `linear-gradient(135deg, ${shopTheme(user.shopColor).from}, ${shopTheme(user.shopColor).via} 55%, ${shopTheme(user.shopColor).to})` }}>
           <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white font-display text-2xl font-bold text-[#3A22B8]">{(user.shopName || user.name).slice(0, 1).toUpperCase()}</span>
           <div className="min-w-0 flex-1">
             <h2 id="shop" className="truncate font-display text-xl font-bold">{user.shopName || 'Your shop page'}</h2>
-            <p className="text-sm text-white/80">Seller on DeeDee’s Marketplace</p>
+            <p className="text-sm text-white/80">Your shop page</p>
           </div>
-          {user.shopSlug && <a href={`/shop/${user.shopSlug}`} target="_blank" rel="noopener noreferrer" className="btn bg-white text-[#2E1FA0] hover:bg-white/90">View my shop</a>}
+          {user.shopSlug && <a href={`/shop/${user.shopSlug}`} target="_blank" rel="noopener noreferrer" className="btn bg-white hover:bg-white/90" style={{ color: shopTheme(user.shopColor).ink }}>View my shop</a>}
         </div>
         <div className="space-y-4 p-5">
           {user.shopSlug ? (
@@ -137,7 +138,7 @@ export default async function SellerHubPage() {
                 <CopyButton value={`${SITE_URL}/shop/${user.shopSlug}`} label="Shop link" />
               </div>
               <a
-                href={`https://wa.me/?text=${encodeURIComponent(`Shop my products on DeeDee’s Marketplace: ${SITE_URL}/shop/${user.shopSlug}`)}`}
+                href={`https://wa.me/?text=${encodeURIComponent(`Shop my products: ${SITE_URL}/shop/${user.shopSlug}`)}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn mt-2 bg-whatsapp text-white hover:brightness-110"
@@ -167,6 +168,27 @@ export default async function SellerHubPage() {
               <label htmlFor="shopBio" className="label">About your shop (optional)</label>
               <input id="shopBio" name="shopBio" maxLength={200} defaultValue={user.shopBio ?? ''} placeholder="e.g. Aged Facebook and Instagram accounts, fast replies" className="input" />
             </div>
+            <fieldset>
+              <legend className="label">Shop colour</legend>
+              <div className="flex flex-wrap gap-2">
+                {Object.entries(SHOP_THEMES).map(([id, t]) => (
+                  <label key={id} className="cursor-pointer">
+                    <input type="radio" name="shopColor" value={id} defaultChecked={(user.shopColor ?? 'violet') === id} className="peer sr-only" />
+                    <span className="flex items-center gap-2 rounded-full border border-line2 bg-panel2 py-1.5 pl-1.5 pr-3 text-sm font-semibold text-soft transition peer-checked:border-white peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
+                      <span className="theme-fixed h-6 w-6 rounded-full" style={{ background: `linear-gradient(135deg, ${t.via}, ${t.to})` }} aria-hidden="true" />
+                      {t.label}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <label className="flex items-start gap-3 rounded-xl border border-line bg-panel2 p-3 text-sm">
+              <input type="checkbox" name="shopShowPhoto" defaultChecked={user.shopShowPhoto} className="mt-0.5 h-5 w-5 accent-[#6246EA]" />
+              <span>
+                <span className="block font-semibold text-white">Use my profile photo as my shop logo</span>
+                <span className="text-muted">{user.avatarAt ? 'Anyone who opens your shop will see it.' : 'Add a profile photo first (tap your picture at the top), or we show your first letter.'}</span>
+              </span>
+            </label>
           </ActionForm>
         </div>
       </section>
