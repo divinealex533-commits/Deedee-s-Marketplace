@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowRight, BadgeCheck, CalendarDays, ChevronDown, CreditCard, Lock, Package, ShieldCheck, ShoppingBag, Sparkles, Star, UserPlus, Zap } from 'lucide-react';
+import { ArrowRight, BadgeCheck, CalendarDays, ChevronDown, CreditCard, Package, ShieldCheck, ShoppingBag, Sparkles, Star, UserPlus, Zap } from 'lucide-react';
 import { SiWhatsapp } from 'react-icons/si';
 import { getSession } from '@/lib/auth';
 import { naira } from '@/lib/format';
@@ -26,7 +26,7 @@ export default async function ShopHome({ params }: { params: Promise<{ slug: str
 
   const [items, { sold, customers, reviews, avg }, session] = await Promise.all([shopItems(shop.id, open), shopSummary(shop.id), getSession()]);
   const quotes = reviews.filter((r) => r.comment.trim().length > 3).slice(0, 6);
-  const popular = [...items].sort((a, b) => b.sold - a.sold || b.createdAt - a.createdAt).slice(0, 3);
+  const featured = [...items].sort((a, b) => b.sold - a.sold || b.createdAt - a.createdAt).slice(0, 8);
 
   const link = `${SITE_URL}${L.home}`;
   const share = `https://wa.me/?text=${encodeURIComponent(`Check out ${name}: ${link}`)}`;
@@ -83,19 +83,13 @@ export default async function ShopHome({ params }: { params: Promise<{ slug: str
           </dl>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-            {session ? (
-              <Link href={L.products} className={lightBtn} style={{ color: theme.ink }}>
-                Shop now <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            <Link href={L.products} className={lightBtn} style={{ color: theme.ink }}>
+              Shop now <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            {!session && (
+              <Link href={signup} className={glassBtn}>
+                <UserPlus className="h-4 w-4" aria-hidden="true" /> Create free account
               </Link>
-            ) : (
-              <>
-                <Link href={signup} className={lightBtn} style={{ color: theme.ink }}>
-                  <UserPlus className="h-4 w-4" aria-hidden="true" /> Create free account to shop
-                </Link>
-                <Link href={login} className={glassBtn}>
-                  I have an account <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-              </>
             )}
             <a href={share} target="_blank" rel="noopener noreferrer" className={glassBtn}>
               <SiWhatsapp className="h-4 w-4" aria-hidden="true" /> Share shop
@@ -104,65 +98,45 @@ export default async function ShopHome({ params }: { params: Promise<{ slug: str
         </div>
       </section>
 
-      {session ? (
-        /* ── Popular right now (logged in) ── */
-        popular.length > 0 && (
-          <section aria-labelledby="pop-h" className="container-x pt-10">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <h2 id="pop-h" className={sectionTitle}>Popular right now</h2>
-              <Link href={L.products} className="inline-flex items-center gap-1 text-sm font-semibold" style={{ color: theme.to }}>
-                See all {items.length} products <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
+      {/* ── Featured products (up to 8; everyone sees these) ── */}
+      {featured.length > 0 && (
+        <section aria-labelledby="feat-h" className="container-x pt-10">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 id="feat-h" className={sectionTitle}>Featured products</h2>
+              <p className="mt-1 text-sm text-muted">{session ? 'Tap any product to buy.' : 'Log in or create a free account to buy.'}</p>
             </div>
-            <ul className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {popular.map((l) => (
-                <li key={l.id}>
-                  <Link href={L.product(l.id)} className="card group flex h-full flex-col overflow-hidden transition hover:-translate-y-0.5 hover:border-line2">
-                    <ListingImage id={l.id} imageAt={l.imageAt ? new Date(l.imageAt) : null} platform={l.platform} title={l.title} className="aspect-[16/9]" />
-                    <div className="flex flex-1 flex-col gap-2 p-5">
-                      <PlatformBadge platform={l.platform} />
-                      <h3 className="line-clamp-2 font-semibold text-white">{l.title}</h3>
-                      <div className="mt-auto flex items-center justify-between pt-2">
-                        <span className="font-display text-xl font-bold text-white">{naira(l.price)}</span>
-                        <span className="text-[13px] text-success">{l.stock} in stock</span>
-                      </div>
-                    </div>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )
-      ) : (
-        /* ── Members-only (logged out) ── */
-        <section aria-labelledby="locked-h" className="container-x pt-10">
-          <div className="card relative overflow-hidden">
-            <ul aria-hidden="true" className="grid select-none gap-4 p-5 opacity-60 blur-[6px] sm:grid-cols-3">
-              {[0, 1, 2].map((i) => (
-                <li key={i} className={`rounded-2xl border border-line bg-panel2 p-4 ${i > 0 ? 'hidden sm:block' : ''}`}>
-                  <div className="aspect-[16/9] rounded-xl" style={{ background: `linear-gradient(135deg, ${theme.via}, ${theme.to})` }} />
-                  <div className="mt-3 h-4 w-3/4 rounded bg-line2" />
-                  <div className="mt-2 h-3 w-1/2 rounded bg-line" />
-                  <div className="mt-4 flex items-center justify-between">
-                    <div className="h-6 w-20 rounded bg-line2" />
-                    <div className="h-9 w-24 rounded-xl" style={{ background: theme.to }} />
+            <Link href={L.products} className="inline-flex items-center gap-1 text-sm font-semibold" style={{ color: theme.to }}>
+              See all {items.length} products <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
+          <ul className="mt-5 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+            {featured.map((l, i) => (
+              <li key={l.id}>
+                <Link href={L.product(l.id)} className="card group flex h-full flex-col overflow-hidden transition hover:-translate-y-0.5 hover:border-line2">
+                  <div className="relative">
+                    <ListingImage id={l.id} imageAt={l.imageAt ? new Date(l.imageAt) : null} platform={l.platform} title={l.title} className="aspect-[4/3]" />
+                    {i < 3 && l.sold > 0 && (
+                      <span className="theme-fixed absolute left-2 top-2 rounded-full bg-[#F07B1D] px-2 py-0.5 text-[11px] font-bold text-white shadow">Bestseller</span>
+                    )}
                   </div>
-                </li>
-              ))}
-            </ul>
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-ink/55 p-6 text-center">
-              <span className="theme-fixed flex h-14 w-14 items-center justify-center rounded-2xl text-white shadow-xl" style={{ background: theme.to }}>
-                <Lock className="h-6 w-6" aria-hidden="true" />
-              </span>
-              <h2 id="locked-h" className="mt-4 font-display text-xl font-bold text-white sm:text-2xl">
-                {items.length > 0 ? `${items.length} product${items.length === 1 ? '' : 's'} waiting for you` : 'Members-only shop'}
-              </h2>
-              <p className="mt-1 max-w-md text-soft">Log in or create a free account to see products, prices and stock.</p>
-              <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-                <Link href={signup} className={accentBtn} style={{ background: theme.to }}>Create free account</Link>
-                <Link href={login} className="btn btn-ghost">Log in</Link>
-              </div>
-            </div>
+                  <div className="flex flex-1 flex-col gap-1.5 p-3 sm:p-4">
+                    <PlatformBadge platform={l.platform} className="max-w-full truncate" />
+                    <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-white sm:text-[15px]">{l.title}</h3>
+                    <div className="mt-auto flex flex-wrap items-center justify-between gap-1 pt-1.5">
+                      <span className="font-display text-lg font-bold text-white">{naira(l.price)}</span>
+                      <span className="text-[12px] text-success">{l.stock} left</span>
+                    </div>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
+            <Link href={L.products} className={accentBtn + ' px-6 py-3.5'} style={{ background: theme.to }}>
+              Shop all products <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            {!session && <Link href={signup} className="btn btn-ghost px-6 py-3.5">Create free account</Link>}
           </div>
         </section>
       )}
