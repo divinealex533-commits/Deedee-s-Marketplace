@@ -55,7 +55,7 @@ export default async function ShopSiteLayout({ children, params }: { children: R
       </div>
 
       {/* ── Header ── */}
-      <header className="theme-fixed sticky top-0 z-30 border-b border-[#E7E4F5] bg-white/95 text-[#1B1640] shadow-sm backdrop-blur-lg">
+      <header className="theme-fixed sticky top-0 z-30 border-b border-[#E7E4F5] bg-white text-[#1B1640] shadow-sm">
         <div className="container-x flex h-[68px] items-center gap-3 lg:gap-6">
           <Link href={L.home} className="flex min-w-0 items-center gap-2.5">
             <ShopLogo shop={shop} className="h-11 w-11" text="text-xl" />
