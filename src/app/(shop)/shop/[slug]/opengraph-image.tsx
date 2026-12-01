@@ -21,7 +21,7 @@ export default async function ShopImage({ params }: { params: Promise<{ slug: st
   const open = Boolean(shop?.sellerUntil && shop.sellerUntil > new Date());
   const [products, sold] = shop
     ? await Promise.all([
-        prisma.listing.findMany({ where: { sellerId: shop.id, active: true, credentials: { some: { status: 'AVAILABLE' } } }, select: { title: true, description: true } }).then((l) => l.filter((x) => !isProhibitedListing(x)).length),
+        prisma.listing.findMany({ where: { sellerId: shop.id, active: true, credentials: { some: { status: 'AVAILABLE' } } }, select: { title: true, description: true, platform: true } }).then((l) => l.filter((x) => !isProhibitedListing(x)).length),
         prisma.order.count({ where: { listing: { sellerId: shop.id }, status: { not: 'REFUNDED' } } }),
       ]).catch(() => [0, 0])
     : [0, 0];

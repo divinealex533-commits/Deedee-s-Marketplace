@@ -12,7 +12,6 @@ import { isProhibitedListing } from '@/lib/listingPolicy';
 import { ratingsByListing, reviewAuthor } from '@/lib/reviews';
 import CopyButton from '@/components/CopyButton';
 import ThemeToggle from '@/components/ThemeToggle';
-import { PlatformTile } from '@/components/PlatformIcon';
 import ShopProducts, { type ShopItem } from './ShopProducts';
 
 export const dynamic = 'force-dynamic';
@@ -87,7 +86,6 @@ export default async function ShopPage({ params }: { params: Promise<{ slug: str
   const inStock = items.reduce((a, i) => a + i.stock, 0);
   const avg = reviews.length ? reviews.reduce((a, r) => a + r.rating, 0) / reviews.length : 0;
   const quotes = reviews.filter((r) => r.comment.trim().length > 3).slice(0, 6);
-  const categories = [...items.reduce((m, i) => m.set(i.platform, (m.get(i.platform) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
 
   const here = `/shop/${shop.shopSlug}`;
   const link = `${SITE_URL}${here}`;
@@ -301,26 +299,6 @@ export default async function ShopPage({ params }: { params: Promise<{ slug: str
                 </div>
               </div>
             </section>
-
-            {/* ── Categories ── */}
-            {categories.length > 0 && (
-              <section aria-labelledby="cats-h" className="container-x pt-12">
-                <h2 id="cats-h" className={sectionTitle}>What you’ll find here</h2>
-                <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                  {categories.map(([p, n]) => (
-                    <li key={p}>
-                      <Link href={signup} className="flex items-center gap-3 rounded-2xl border border-line bg-panel p-4 transition hover:-translate-y-0.5 hover:border-line2">
-                        <PlatformTile platform={p} size={44} />
-                        <span className="min-w-0">
-                          <span className="block truncate font-semibold text-white">{p}</span>
-                          <span className="block text-[13px] text-muted">{n} product{n === 1 ? '' : 's'}</span>
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
 
             {/* ── How it works ── */}
             <section aria-labelledby="how-h" className="container-x pt-12">
