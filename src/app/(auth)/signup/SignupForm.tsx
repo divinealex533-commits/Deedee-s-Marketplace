@@ -22,7 +22,7 @@ const LABELS = ['Use 8+ characters with letters and numbers', 'Weak', 'Fair', 'G
 const COLORS = ['bg-line', 'bg-danger', 'bg-warn', 'bg-success', 'bg-success'];
 const TEXT = ['text-muted', 'text-danger', 'text-warn', 'text-success', 'text-success'];
 
-export default function SignupForm({ referral }: { referral: string }) {
+export default function SignupForm({ referral, next = '' }: { referral: string; next?: string }) {
   const { state, pending, onSubmit } = useActionForm(signup);
   const [type, setType] = useState<'BUYER' | 'SELLER'>('BUYER');
   const [pw, setPw] = useState('');
@@ -34,6 +34,7 @@ export default function SignupForm({ referral }: { referral: string }) {
       <fieldset>
         <legend className="label">I want to</legend>
         <input type="hidden" name="accountType" value={type} />
+        <input type="hidden" name="next" value={next} />
         <div className="grid grid-cols-2 gap-2.5">
           {([
             ['BUYER', 'Buy', 'Browse & purchase', ShoppingBag],

@@ -37,6 +37,9 @@ const signupSchema = z
 
 const referralCode = () => 'DD' + crypto.randomBytes(3).toString('hex').toUpperCase();
 
+/** A seller's shop page: customers go back to it after logging in or signing up. */
+const SHOP_PATH = /^\/shop\/[a-z0-9-]{3,40}(#products)?$/;
+
 export async function signup(_: FormState, fd: FormData): Promise<FormState> {
   if (!rateLimit(`signup:${await clientIp()}`, 10, 60 * 60 * 1000)) {
     return { error: 'Too many sign-ups from this network. Try again in an hour.' };
@@ -82,6 +85,8 @@ export async function signup(_: FormState, fd: FormData): Promise<FormState> {
   });
 
   await createSession(user, true);
+  const back = String(fd.get('next') ?? '');
+  if (user.accountType !== 'SELLER' && SHOP_PATH.test(back)) redirect(back);
   redirect(user.accountType === 'SELLER' ? '/dashboard/seller?welcome=new' : '/dashboard?welcome=new');
 }
 
@@ -123,6 +128,7 @@ export async function login(_: FormState, fd: FormData): Promise<FormState> {
 
   if (user.role === 'ADMIN') redirect(next.startsWith('/admin') && next !== '/admin' ? next : '/admin?welcome=back');
   if (next.startsWith('/dashboard') && next !== '/dashboard') redirect(next);
+  if (SHOP_PATH.test(next)) redirect(next);
   // Sellers choose whether to open their shop or shop as a buyer
   redirect(user.accountType === 'SELLER' ? '/dashboard/choose' : '/dashboard?welcome=back');
 }

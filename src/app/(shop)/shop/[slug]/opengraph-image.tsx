@@ -1,6 +1,7 @@
 import { ImageResponse } from 'next/og';
 import { prisma } from '@/lib/db';
 import { shopTheme } from '@/lib/shopTheme';
+import { isProhibitedListing } from '@/lib/listingPolicy';
 
 // The preview picture shown when a seller shares their shop link on WhatsApp, X, Facebook, etc.
 export const alt = 'Shop preview';
@@ -20,7 +21,7 @@ export default async function ShopImage({ params }: { params: Promise<{ slug: st
   const open = Boolean(shop?.sellerUntil && shop.sellerUntil > new Date());
   const [products, sold] = shop
     ? await Promise.all([
-        prisma.listing.count({ where: { sellerId: shop.id, active: true, credentials: { some: { status: 'AVAILABLE' } } } }),
+        prisma.listing.findMany({ where: { sellerId: shop.id, active: true, credentials: { some: { status: 'AVAILABLE' } } }, select: { title: true, description: true } }).then((l) => l.filter((x) => !isProhibitedListing(x)).length),
         prisma.order.count({ where: { listing: { sellerId: shop.id }, status: { not: 'REFUNDED' } } }),
       ]).catch(() => [0, 0])
     : [0, 0];
