@@ -1,6 +1,7 @@
 import { notFound, redirect } from 'next/navigation';
 import { getSession } from '@/lib/auth';
-import { getShop, shopLinks } from '@/lib/shop';
+import { getShop, shopDisplayName, shopIsOpen, shopLinks } from '@/lib/shop';
+import { shopTheme } from '@/lib/shopTheme';
 import CheckoutView from '@/app/dashboard/checkout/[id]/CheckoutView';
 
 export const dynamic = 'force-dynamic';
@@ -12,9 +13,11 @@ export default async function ShopCheckoutPage({ params, searchParams }: { param
   if (!shop?.shopSlug) notFound();
   const L = shopLinks(shop.shopSlug);
   if (!(await getSession())) redirect(L.login(L.checkout(id)));
+  const t = shopTheme(shop.shopColor);
+  const brand = { name: shopDisplayName(shop), from: t.from, via: t.via, to: t.to, ink: t.ink, verified: shopIsOpen(shop) };
   return (
     <div className="container-x space-y-6 py-8 sm:py-10">
-      <CheckoutView id={id} sp={sp} links={{ orders: L.orders, buyAgain: (l) => L.product(l) }} />
+      <CheckoutView id={id} sp={sp} brand={brand} links={{ orders: L.orders, buyAgain: (l) => L.product(l) }} />
     </div>
   );
 }
