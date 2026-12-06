@@ -78,8 +78,24 @@ export default function BrandLoader() {
       aria-hidden={phase === 'off'}
     >
       <div aria-hidden="true" className="dd-splash-glow" />
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/brand-splash.webp" alt="DeeDee’s Marketplace" width={1024} height={460} className="dd-splash-logo" fetchPriority="high" />
+      <svg className="dd-splash-mark" viewBox="0 0 120 132" role="img" aria-label="DeeDee’s Marketplace">
+        <defs>
+          <linearGradient id="dd-bag" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#8B5CF6" />
+            <stop offset="1" stopColor="#4C1D95" />
+          </linearGradient>
+        </defs>
+        {/* handle */}
+        <path d="M38 44V34a22 22 0 0 1 44 0v10" fill="none" stroke="#39D214" strokeWidth="9" strokeLinecap="round" />
+        {/* bag */}
+        <rect x="14" y="40" width="92" height="86" rx="18" fill="url(#dd-bag)" />
+        <rect x="14" y="40" width="92" height="22" rx="11" fill="#fff" opacity=".12" />
+        {/* D */}
+        <path d="M44 62h16c15 0 24 9 24 22s-9 22-24 22H44z M56 73v22h4c7.5 0 12-4.2 12-11s-4.5-11-12-11z" fill="#fff" fillRule="evenodd" />
+        {/* swoosh */}
+        <path d="M4 112c30 14 80 14 112-8" fill="none" stroke="#39D214" strokeWidth="6" strokeLinecap="round" />
+      </svg>
+      <p className="dd-splash-name">DeeDee’s<span>Marketplace</span></p>
       <div aria-hidden="true" className="dd-splash-track"><span /></div>
       <span className="sr-only">Loading</span>
     </div>

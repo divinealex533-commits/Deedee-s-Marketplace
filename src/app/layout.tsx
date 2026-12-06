@@ -28,7 +28,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         />
         {/* Logo loading screen: show once per visit when the site is first opened */}
         <script dangerouslySetInnerHTML={{ __html: "try{if(sessionStorage.getItem('dd-seen'))document.documentElement.classList.add('dd-seen')}catch(e){}" }} />
-        <link rel="preload" as="image" href="/brand-splash.webp" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         {/* eslint-disable-next-line @next/next/no-page-custom-font */}
