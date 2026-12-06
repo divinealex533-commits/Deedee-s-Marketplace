@@ -53,7 +53,14 @@ export async function confirmTopup(reference: string, userId?: string): Promise<
   if (t.status === 'SUCCESS') return { ok: true, amount: t.amount, already: true };
   const v = await verifyTransaction(reference);
   if (!v.ok) return { ok: false, error: v.error };
-  if (v.data.status !== 'success') return { ok: false, error: 'The payment wasn’t completed.' };
+  if (v.data.status !== 'success') {
+    // Customer left Paystack without paying: after an hour, stop showing it as pending.
+    // (Still recoverable: a late successful payment is credited by the same code below.)
+    if (['abandoned', 'failed', 'reversed'].includes(v.data.status) && t.status === 'PENDING' && Date.now() - t.createdAt.getTime() > 3600_000) {
+      await prisma.transaction.updateMany({ where: { id: t.id, status: 'PENDING' }, data: { status: 'FAILED', description: 'Top-up not completed on Paystack' } });
+    }
+    return { ok: false, error: 'The payment wasn’t completed.' };
+  }
   const { charge } = topupCharge(t.amount);
   if (v.data.currency !== 'NGN' || v.data.amount < charge - 100) return { ok: false, error: 'The amount paid doesn’t match. Please contact support.' };
 
