@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import './globals.css';
 import { site, SITE_URL } from '@/lib/site';
 import WhatsAppFloat from '@/components/WhatsAppFloat';
+import BrandLoader from '@/components/BrandLoader';
 import { getTelegramConfig } from '@/lib/settings';
 
 export const metadata: Metadata = {
@@ -25,6 +26,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             __html: "try{if(localStorage.getItem('dd-theme')==='light'){document.documentElement.classList.add('light');var m=document.querySelector('meta[name=theme-color]');m&&m.setAttribute('content','#F5F6FB')}}catch(e){}",
           }}
         />
+        {/* Logo loading screen: show once per visit when the site is first opened */}
+        <script dangerouslySetInnerHTML={{ __html: "try{if(sessionStorage.getItem('dd-seen'))document.documentElement.classList.add('dd-seen')}catch(e){}" }} />
+        <link rel="preload" as="image" href="/brand-splash.webp" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         {/* eslint-disable-next-line @next/next/no-page-custom-font */}
@@ -34,6 +38,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         />
       </head>
       <body className="font-sans">
+        <BrandLoader />
         {children}
         <WhatsAppFloat channel={telegram.channel} bot={telegram.bot} />
       </body>

@@ -245,3 +245,36 @@ body {
 
 /* A long word or link inside a grid item can never push the page wider than the screen */
 .grid > * { min-width: 0; }
+
+/* ── Brand loading screen (logo) ── */
+.dd-splash {
+  position: fixed; inset: 0; z-index: 100;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
+  padding: 24px; background: #000; opacity: 1; visibility: visible;
+  transition: opacity .45s ease, visibility .45s ease;
+}
+.dd-splash[data-hide] { opacity: 0; visibility: hidden; pointer-events: none; }
+html.dd-seen .dd-splash[data-boot] { display: none; }
+/* Never stay stuck if the page script can't run */
+.dd-splash[data-boot] { animation: dd-splash-out .4s ease 6s forwards; }
+@keyframes dd-splash-out { to { opacity: 0; visibility: hidden; } }
+.dd-splash-glow { display: none; }
+.dd-splash-logo {
+  position: relative; width: min(460px, 92vw); height: auto; animation: dd-logo-pulse 2.2s ease-in-out infinite;
+  -webkit-mask-image: radial-gradient(ellipse 72% 70% at 50% 50%, #000 62%, transparent 100%);
+  mask-image: radial-gradient(ellipse 72% 70% at 50% 50%, #000 62%, transparent 100%);
+}
+@keyframes dd-logo-pulse {
+  0%, 100% { transform: scale(1); filter: drop-shadow(0 0 18px rgba(57, 210, 20, .25)); }
+  50% { transform: scale(1.035); filter: drop-shadow(0 0 34px rgba(124, 58, 237, .5)); }
+}
+.dd-splash-track { position: relative; width: min(220px, 60vw); height: 4px; overflow: hidden; border-radius: 9999px; background: rgba(255, 255, 255, .08); }
+.dd-splash-track span {
+  position: absolute; inset: 0; width: 45%; border-radius: inherit;
+  background: linear-gradient(90deg, #39d214, #7c3aed);
+  animation: dd-bar 1.1s ease-in-out infinite;
+}
+@keyframes dd-bar { from { transform: translateX(-110%); } to { transform: translateX(240%); } }
+@media (prefers-reduced-motion: reduce) {
+  .dd-splash-logo, .dd-splash-track span { animation: none; }
+}
