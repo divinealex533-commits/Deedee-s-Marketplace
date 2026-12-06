@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const name = shopDisplayName(shop);
   const description = shop.shopBio || `Shop ${name}. Pay safely and get your login instantly.`;
   return {
-    title: { default: name, template: `%s · ${name}` },
+    title: { absolute: name, template: `%s · ${name}` },
     description,
     openGraph: { title: name, description, type: 'website', url: `${SITE_URL}/shop/${shop.shopSlug}`, siteName: name },
   };
