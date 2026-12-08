@@ -26,9 +26,9 @@ export default async function CredentialsPage({
   const page = Math.max(1, Number(sp.page) || 1);
   const status: CredentialStatus | undefined = sp.status === 'AVAILABLE' || sp.status === 'SOLD' ? sp.status : undefined;
 
-  // JosixLog products are managed on the Supplier page (there are thousands)
+  // Only your own products here. JosixLog products are on the Supplier page; resellers manage theirs in their Seller hub.
   const listings = await prisma.listing.findMany({
-    where: { supplier: null },
+    where: { supplier: null, sellerId: null },
     orderBy: { createdAt: 'desc' },
     include: {
       _count: { select: { credentials: { where: { status: 'AVAILABLE' } }, orders: true } },
@@ -37,6 +37,7 @@ export default async function CredentialsPage({
   });
 
   const where = {
+    listing: { supplier: null, sellerId: null },
     ...(sp.listing ? { listingId: sp.listing } : {}),
     ...(status ? { status } : {}),
     ...(sp.q ? { login: { contains: sp.q, mode: 'insensitive' as const } } : {}),
