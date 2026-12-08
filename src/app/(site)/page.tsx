@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import SisterSiteBanner from '@/components/SisterSiteBanner';
+import VerifyBanner from '@/components/VerifyBanner';
 import { unstable_cache } from 'next/cache';
 import {
   ArrowRight, Check, ChevronDown, Landmark, LayoutGrid, Mail, MessageCircle, Send, ShieldCheck, Store, Trophy, Wallet, Zap,
@@ -201,6 +202,7 @@ export default async function HomePage() {
       {/* ───────────── SISTER SITE: ElmaBoost ───────────── */}
       <section aria-label="Our sister website" className="container-x pt-10">
         <SisterSiteBanner />
+        <div className="mt-3"><VerifyBanner /></div>
       </section>
 
       {/* ───────────── 2. CATEGORIES ───────────── */}
