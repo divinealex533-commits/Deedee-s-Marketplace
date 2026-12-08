@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import SisterSiteBanner from '@/components/SisterSiteBanner';
 import { unstable_cache } from 'next/cache';
 import {
   ArrowRight, Check, Gift, Headphones, Package, ShoppingBag, Sparkles, Wallet,
@@ -186,6 +187,9 @@ export default async function DashboardPage({
           </Link>
         ))}
       </nav>
+
+      {/* ── Sister site: ElmaBoost ── */}
+      <SisterSiteBanner compact />
 
       {/* ── Getting started (until the first purchase) ── */}
       {showChecklist && (

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import SisterSiteBanner from '@/components/SisterSiteBanner';
 import { unstable_cache } from 'next/cache';
 import {
   ArrowRight, Check, ChevronDown, Landmark, LayoutGrid, Mail, MessageCircle, Send, ShieldCheck, Store, Trophy, Wallet, Zap,
@@ -196,6 +197,11 @@ export default async function HomePage() {
           </Link>
         </section>
       )}
+
+      {/* ───────────── SISTER SITE: ElmaBoost ───────────── */}
+      <section aria-label="Our sister website" className="container-x pt-10">
+        <SisterSiteBanner />
+      </section>
 
       {/* ───────────── 2. CATEGORIES ───────────── */}
       <section id="stock" className="container-x scroll-mt-24 pt-20">
