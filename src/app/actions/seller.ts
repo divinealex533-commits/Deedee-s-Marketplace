@@ -1,5 +1,6 @@
 'use server';
 
+import { later, pushToAdmins } from '@/lib/push';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { prisma } from '@/lib/db';
@@ -61,6 +62,7 @@ export async function submitSellerPayment(_: FormState, fd: FormData): Promise<F
     data: { userId: user.id, bankAccountId: bank.id, amount: kobo(monthlyFee), senderName, proof: new Uint8Array(buf), proofType: type },
   });
   revalidatePath('/dashboard/seller');
+  await later(() => pushToAdmins({ title: '🧾 New plan payment', body: `${user.name} sent ${naira(kobo(monthlyFee))} for the seller plan. Tap to confirm it.`, url: '/admin/sellers', tag: `plan-${user.id}` }));
   return { ok: 'Thanks! We’ve received your receipt. Your shop opens as soon as we confirm the payment.' };
 }
 
@@ -235,6 +237,7 @@ export async function requestWithdrawal(_: FormState, fd: FormData): Promise<For
   revalidatePath('/dashboard/seller');
   if (done === 'pending') return { error: 'You already have a withdrawal waiting. We’ll pay it shortly.' };
   if (done === 'funds') return { error: 'That’s more than your available earnings.' };
+  await later(() => pushToAdmins({ title: '🏦 Withdrawal request', body: `${user.name} wants ${naira(k)} sent to ${user.payoutBank}. Tap to pay it.`, url: '/admin/sellers', tag: `wd-${user.id}` }));
   return { ok: `Withdrawal of ${naira(k)} requested. We’ll send it to ${user.payoutBank} soon.` };
 }
 

@@ -1,4 +1,5 @@
 import { unstable_cache } from 'next/cache';
+import { later, notifyNewSales } from './push';
 import type { Prisma } from '@prisma/client';
 import { prisma } from './db';
 
@@ -48,6 +49,8 @@ export async function recordSellerEarnings(tx: Tx, where: Prisma.OrderWhereInput
     }),
     skipDuplicates: true,
   });
+  // Tell the seller on their phone once this sale is saved
+  await later(notifyNewSales);
   return orders.length;
 }
 

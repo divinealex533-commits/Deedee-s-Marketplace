@@ -122,6 +122,7 @@ model User {
   sellerListings     Listing[]            @relation("SellerListings")
   sellerSubscriptions SellerSubscription[]
   sellerEarnings     SellerEarning[]
+  pushSubscriptions  PushSubscription[]
   withdrawals        Withdrawal[]
   supplierOrders     SupplierOrder[]
   /// Reseller API: where we send webhook events, and the secret used to sign them
@@ -449,6 +450,8 @@ model SellerEarning {
   /// Paid straight to the seller's bank by Paystack at checkout (never added to the site balance)
   direct     Boolean       @default(false)
   reviewedAt DateTime?
+  /// When the seller was sent a phone notification for this sale
+  notifiedAt DateTime?
   createdAt  DateTime      @default(now())
 
   @@index([status, createdAt])
@@ -513,4 +516,20 @@ model UserAvatar {
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   data   Bytes
   type   String
+}
+
+/// A phone/browser that turned on notifications (Web Push). One per device.
+model PushSubscription {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint   String
+  p256dh     String
+  auth       String
+  userAgent  String    @default("")
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+
+  @@index([userId])
+  @@index([endpoint])
 }

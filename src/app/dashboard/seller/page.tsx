@@ -16,6 +16,8 @@ import Stars from '@/components/Stars';
 import { becomeSeller, requestWithdrawal, savePayoutDetails, saveShopSettings, submitSellerPayment } from '@/app/actions/seller';
 import { SITE_URL } from '@/lib/site';
 import { SHOP_THEMES, shopTheme } from '@/lib/shopTheme';
+import PushToggle from '@/components/PushToggle';
+import { getVapid } from '@/lib/push';
 
 export const metadata = { title: 'Seller hub' };
 export const dynamic = 'force-dynamic';
@@ -94,6 +96,8 @@ export default async function SellerHubPage() {
     REFUNDED: ['bg-line text-soft', 'Refunded'],
   };
 
+  const pushKey = await getVapid().then((v) => v.publicKey).catch(() => null);
+
   return (
     <>
       <div>
@@ -101,6 +105,9 @@ export default async function SellerHubPage() {
         <p className="mt-1 text-muted">Your shop plan, earnings and withdrawals.</p>
       </div>
       {modeSwitch}
+
+      {/* ── Phone notifications for new sales ── */}
+      {pushKey && <PushToggle publicKey={pushKey} what="every time you make a sale, like “💰 New sale: ₦5,500”" />}
 
       {/* ── Automatic payouts prompt ── */}
       {split && !user.paystackSubaccount && (

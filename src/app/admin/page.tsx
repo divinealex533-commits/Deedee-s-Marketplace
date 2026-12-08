@@ -9,6 +9,8 @@ import { initials, lagosDay, naira, startOfLagosDay, timeAgo } from '@/lib/forma
 import { requireAdmin } from '@/lib/auth';
 import { autoCompleteOrders } from '@/lib/orders';
 import WelcomeToast from '@/components/WelcomeToast';
+import PushToggle from '@/components/PushToggle';
+import { getVapid } from '@/lib/push';
 import OrderStatus from '@/components/OrderStatus';
 
 export const metadata = { title: 'Overview' };
@@ -108,6 +110,8 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
     { href: '/admin/settings', icon: Settings, label: 'Settings' },
   ];
 
+  const pushKey = await getVapid().then((v) => v.publicKey).catch(() => null);
+
   return (
     <>
       {sp.welcome === 'back' && <WelcomeToast kind="back" name={firstName} admin />}
@@ -139,6 +143,9 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
           </div>
         </div>
       </section>
+
+      {/* ── Phone notifications (plan payments, withdrawal requests) ── */}
+      {pushKey && <PushToggle publicKey={pushKey} what="when a seller pays for their plan or asks for a withdrawal" />}
 
       {/* ── Needs your attention ── */}
       <section aria-labelledby="todo">
