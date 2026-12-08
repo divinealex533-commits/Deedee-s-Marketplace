@@ -11,6 +11,8 @@ export const metadata: Metadata = {
   description: site.description,
   metadataBase: new URL(SITE_URL),
   openGraph: { title: site.name, description: site.description, type: 'website' },
+  // Opens full-screen like an app when added to the iPhone home screen
+  appleWebApp: { capable: true, title: site.shortName, statusBarStyle: 'black-translucent' },
 };
 
 export const viewport: Viewport = { themeColor: '#0B1020' };

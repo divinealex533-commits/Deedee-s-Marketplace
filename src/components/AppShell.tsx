@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import InstallAppPrompt from './InstallAppPrompt';
 import Logo from './Logo';
 import ThemeToggle from './ThemeToggle';
 import SideNav, { type NavItem } from './SideNav';
@@ -72,7 +73,7 @@ export default function AppShell({
         </header>
         <main className="relative min-w-0 space-y-7 overflow-x-clip px-5 py-8 sm:px-8 lg:px-10">
           <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-[radial-gradient(600px_circle_at_80%_0%,rgba(98,70,234,0.12),transparent_70%)]" />
-          <div className="relative space-y-7">{children}</div>
+          <div className="relative space-y-7"><InstallAppPrompt />{children}</div>
         </main>
       </div>
     </div>
