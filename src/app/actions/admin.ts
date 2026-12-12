@@ -280,21 +280,20 @@ export async function deleteCredential(fd: FormData) {
 export async function refundOrder(fd: FormData) {
   await requireAdmin();
   const id = String(fd.get('orderId'));
-  let refunded: { userId: string; amount: number; title: string } | null = null;
-  await prisma.$transaction(async (tx) => {
+  const refunded = await prisma.$transaction(async (tx) => {
     const order = await tx.order.findUnique({ where: { id }, include: { listing: true } });
-    if (!order) return;
+    if (!order) return null;
     const claimed = await tx.order.updateMany({
       where: { id, status: { in: ['ESCROW', 'DISPUTED'] } },
       data: { status: 'REFUNDED' },
     });
-    if (claimed.count !== 1) return;
+    if (claimed.count !== 1) return null;
     await tx.user.update({ where: { id: order.userId }, data: { balance: { increment: order.amount } } });
     await reverseSellerEarning(tx, order.id);
     await tx.transaction.create({
       data: { userId: order.userId, type: 'REFUND', amount: order.amount, description: `Refund: ${order.listing.title}` },
     });
-    refunded = { userId: order.userId, amount: order.amount, title: order.listing.title };
+    return { userId: order.userId, amount: order.amount, title: order.listing.title };
   });
   revalidatePath('/admin', 'layout');
   if (refunded) {
