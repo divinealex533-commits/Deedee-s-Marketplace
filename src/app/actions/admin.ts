@@ -13,6 +13,7 @@ import { getReferralConfig } from '@/lib/settings';
 import { reverseSellerEarning } from '@/lib/seller';
 import { SITE_URL } from '@/lib/site';
 import { sendWebhook } from '@/lib/webhooks';
+import { notifyUser } from '@/lib/push';
 import { announceStock, BOT_COMMANDS, esc, getBotConfig, postToChannel, saveBotConfig, tg } from '@/lib/telegram';
 import type { FormState } from './types';
 
@@ -279,6 +280,7 @@ export async function deleteCredential(fd: FormData) {
 export async function refundOrder(fd: FormData) {
   await requireAdmin();
   const id = String(fd.get('orderId'));
+  let refunded: { userId: string; amount: number; title: string } | null = null;
   await prisma.$transaction(async (tx) => {
     const order = await tx.order.findUnique({ where: { id }, include: { listing: true } });
     if (!order) return;
@@ -292,8 +294,12 @@ export async function refundOrder(fd: FormData) {
     await tx.transaction.create({
       data: { userId: order.userId, type: 'REFUND', amount: order.amount, description: `Refund: ${order.listing.title}` },
     });
+    refunded = { userId: order.userId, amount: order.amount, title: order.listing.title };
   });
   revalidatePath('/admin', 'layout');
+  if (refunded) {
+    await notifyUser(refunded.userId, { title: '💸 Refund sent', body: `${naira(refunded.amount)} is back in your wallet for ${refunded.title.slice(0, 60)}.`, url: '/dashboard/wallet', tag: `refund-${id}` });
+  }
 }
 
 export async function resolveOrder(fd: FormData) {
@@ -354,7 +360,10 @@ export async function approveDeposit(_: FormState, fd: FormData): Promise<FormSt
   revalidatePath('/admin', 'layout');
   if (done) {
     const d = await prisma.deposit.findUnique({ where: { id }, select: { userId: true } });
-    if (d) await sendWebhook(d.userId, 'deposit.approved', { deposit_id: id, amount: k / 100, currency: 'NGN' });
+    if (d) {
+      await sendWebhook(d.userId, 'deposit.approved', { deposit_id: id, amount: k / 100, currency: 'NGN' });
+      await notifyUser(d.userId, { title: '✅ Deposit approved', body: `${naira(k)} has been added to your wallet. Happy shopping!`, url: '/dashboard/wallet', tag: `dep-${id}` });
+    }
   }
   return done ? { ok: `Approved. ${naira(k)} added to the customer’s wallet.` } : { error: 'This deposit was already reviewed.' };
 }
@@ -370,7 +379,10 @@ export async function rejectDeposit(_: FormState, fd: FormData): Promise<FormSta
   revalidatePath('/admin', 'layout');
   if (r.count) {
     const d = await prisma.deposit.findUnique({ where: { id }, select: { userId: true, amount: true } });
-    if (d) await sendWebhook(d.userId, 'deposit.rejected', { deposit_id: id, amount: d.amount / 100, currency: 'NGN', reason });
+    if (d) {
+      await sendWebhook(d.userId, 'deposit.rejected', { deposit_id: id, amount: d.amount / 100, currency: 'NGN', reason });
+      await notifyUser(d.userId, { title: '❌ Deposit not approved', body: `Your ${naira(d.amount)} deposit wasn’t approved: ${reason}`, url: '/dashboard/wallet', tag: `dep-${id}` });
+    }
   }
   return r.count ? { ok: 'Deposit rejected. The customer will see your reason.' } : { error: 'This deposit was already reviewed.' };
 }

@@ -9,6 +9,7 @@ import { SITE_URL } from '@/lib/site';
 import { shopLogout } from '@/app/actions/auth';
 import ThemeToggle from '@/components/ThemeToggle';
 import { prisma } from '@/lib/db';
+import { tickReminders } from '@/lib/push';
 import ShopLogo from './ShopLogo';
 import ShopNav from './ShopNav';
 
@@ -29,6 +30,7 @@ export default async function ShopSiteLayout({ children, params }: { children: R
   const shop = await getShop((await params).slug);
   if (!shop?.shopSlug) notFound();
   const session = await getSession();
+  await tickReminders(); // unpaid-order phone reminders (sent after the page loads)
   const name = shopDisplayName(shop);
   const theme = shopTheme(shop.shopColor);
   const L = shopLinks(shop.shopSlug);

@@ -6,6 +6,7 @@ import { displayBalance } from '@/lib/displayBalance';
 import AnnouncementBar from '@/components/AnnouncementBar';
 import BottomNav from '@/components/BottomNav';
 import { currentMode } from '@/lib/mode';
+import { tickReminders } from '@/lib/push';
 
 const items: NavItem[] = [
   { href: '/dashboard', label: 'Dashboard', icon: 'dashboard', exact: true },
@@ -20,6 +21,7 @@ const items: NavItem[] = [
 
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
   const user = await requireUser();
+  await tickReminders(); // unpaid-order phone reminders (sent after the page loads)
   const mode = await currentMode(user);
   // Seller mode puts the shop first; buyer mode is the normal shopping dashboard
   const sellerNav: NavItem[] = [

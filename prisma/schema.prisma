@@ -404,6 +404,8 @@ model Checkout {
   paystackRef   String?
   /// Set when the customer bought from a seller's shop website (/shop/<slug>): keeps them inside the shop
   shopSlug      String?
+  /// When the customer was reminded on their phone to finish paying
+  reminderSentAt DateTime?
   credentials   Credential[]
   orders        Order[]
   createdAt     DateTime       @default(now())

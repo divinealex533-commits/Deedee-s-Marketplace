@@ -9,6 +9,7 @@ import { approveCheckout, attachReceipt, cancelCheckout, payCheckoutWithWallet, 
 import type { FormState } from './types';
 import { prisma } from '@/lib/db';
 import { buyFromSupplier } from '@/lib/josix';
+import { checkoutPath, notifyUser } from '@/lib/push';
 
 /** "Checkout" button: reserve the items and open the checkout page. */
 /** Where a checkout's pages live: inside the seller's shop website, or the main dashboard. */
@@ -97,8 +98,13 @@ export async function cancelMyCheckout(fd: FormData) {
 export async function adminApproveCheckout(_: FormState, fd: FormData): Promise<FormState> {
   await requireAdmin();
   try {
-    const r = await approveCheckout(String(fd.get('checkoutId') ?? ''));
+    const id = String(fd.get('checkoutId') ?? '');
+    const r = await approveCheckout(id);
     revalidatePath('/admin', 'layout');
+    if (r.ok) {
+      const c = await prisma.checkout.findUnique({ where: { id }, select: { id: true, userId: true, shopSlug: true, listing: { select: { title: true } } } });
+      if (c) await notifyUser(c.userId, { title: '✅ Payment confirmed', body: `Your ${c.listing.title.slice(0, 60)} is ready. Tap to see your login.`, url: checkoutPath(c), tag: `co-${c.id}` });
+    }
     return r.ok ? { ok: `Approved. ${r.delivered} login${r.delivered === 1 ? '' : 's'} delivered to the customer.` } : { error: r.error };
   } catch (e) {
     return { error: e instanceof Error ? e.message : 'Could not approve.' };
@@ -108,8 +114,13 @@ export async function adminApproveCheckout(_: FormState, fd: FormData): Promise<
 export async function adminRejectCheckout(_: FormState, fd: FormData): Promise<FormState> {
   await requireAdmin();
   const reason = String(fd.get('reason') ?? '').trim().slice(0, 300) || 'We couldn’t find this payment.';
-  const ok = await rejectCheckout(String(fd.get('checkoutId') ?? ''), reason);
+  const id = String(fd.get('checkoutId') ?? '');
+  const ok = await rejectCheckout(id, reason);
   revalidatePath('/admin', 'layout');
+  if (ok) {
+    const c = await prisma.checkout.findUnique({ where: { id }, select: { id: true, userId: true, shopSlug: true } });
+    if (c) await notifyUser(c.userId, { title: '❌ Payment not confirmed', body: reason, url: checkoutPath(c), tag: `co-${c.id}` });
+  }
   return ok ? { ok: 'Rejected. The items are back in stock and the customer sees your reason.' } : { error: 'This payment was already handled.' };
 }
 

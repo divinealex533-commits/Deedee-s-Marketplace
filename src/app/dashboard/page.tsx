@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import SisterSiteBanner from '@/components/SisterSiteBanner';
+import PushToggle from '@/components/PushToggle';
+import { getVapid } from '@/lib/push';
 import VerifyBanner from '@/components/VerifyBanner';
 import { unstable_cache } from 'next/cache';
 import {
@@ -50,6 +52,7 @@ export default async function DashboardPage({
   searchParams: Promise<{ bought?: string; welcome?: string; disputed?: string }>;
 }) {
   const user = await requireUser();
+  const pushKey = await getVapid().then((v) => v.publicKey).catch(() => null);
   const sp = await searchParams;
   const mode = await currentMode(user);
   if (mode === 'seller') redirect('/dashboard/seller');
@@ -190,6 +193,8 @@ export default async function DashboardPage({
       </nav>
 
       {/* ── Sister site: ElmaBoost ── */}
+      {pushKey && user.role !== 'ADMIN' && <PushToggle publicKey={pushKey} what="when your deposit is approved, your order is ready, or you have an unpaid order waiting" />}
+
       <SisterSiteBanner compact />
       <VerifyBanner />
 

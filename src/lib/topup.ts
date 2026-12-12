@@ -4,6 +4,8 @@ import { prisma } from './db';
 import { getReferralConfig } from './settings';
 import { initTransaction, topupCharge, verifyTransaction } from './paystack';
 import { SITE_URL } from './site';
+import { notifyUser } from './push';
+import { naira } from './format';
 
 type Tx = Prisma.TransactionClient;
 
@@ -75,6 +77,7 @@ export async function confirmTopup(reference: string, userId?: string): Promise<
     await payReferralBonus(tx, t.userId, t.amount);
     return true;
   });
+  if (credited) await notifyUser(t.userId, { title: '✅ Wallet funded', body: `${naira(t.amount)} has been added to your wallet.`, url: '/dashboard/wallet', tag: `topup-${t.id}` });
   return { ok: true, amount: t.amount, already: !credited };
 }
 

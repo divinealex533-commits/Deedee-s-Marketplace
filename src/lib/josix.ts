@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { sendWebhook } from './webhooks';
+import { notifyUser } from './push';
+import { naira as formatNaira } from './format';
 import { prisma } from './db';
 import { decrypt, encrypt, encryptSecret } from './crypto';
 
@@ -431,6 +433,8 @@ export async function deliverSupplierOrder(soId: string, lines: string[]): Promi
     return { ok: false, error: e instanceof Error ? e.message : 'Could not deliver.' };
   }
   await notifyPurchase(soId, 'purchase.delivered');
+  const title = (await prisma.listing.findUnique({ where: { id: so.listingId }, select: { title: true } }))?.title ?? 'order';
+  await notifyUser(so.userId, { title: '📦 Your order is ready', body: `${clean.length} × ${title.slice(0, 60)} delivered. Tap to see your login.`, url: '/dashboard/orders', tag: `so-${soId}` });
   return { ok: true, delivered: clean.length };
 }
 
@@ -445,7 +449,11 @@ export async function refundSupplierOrder(soId: string, reason: string) {
     await tx.transaction.create({ data: { userId: so.userId, type: 'REFUND', amount, description: `Refund: ${so.listing.title}` } });
     return true;
   }).then(async (done) => {
-    if (done) await notifyPurchase(soId, 'purchase.refunded');
+    if (done) {
+      await notifyPurchase(soId, 'purchase.refunded');
+      const so = await prisma.supplierOrder.findUnique({ where: { id: soId }, select: { userId: true, unitPrice: true, quantity: true } });
+      if (so) await notifyUser(so.userId, { title: '💸 Refund sent', body: `${formatNaira(so.unitPrice * so.quantity)} is back in your wallet. The supplier couldn’t deliver this order.`, url: '/dashboard/wallet', tag: `so-${soId}` });
+    }
     return done;
   });
 }

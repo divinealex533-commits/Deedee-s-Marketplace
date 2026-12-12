@@ -160,3 +160,63 @@ export async function later(task: () => Promise<unknown>) {
     await task().catch(() => null);
   }
 }
+
+// ── Customer alerts ──────────────────────────────────
+
+/** Sends one person a notification after the response (never blocks or breaks the action). */
+export async function notifyUser(userId: string, msg: PushMessage) {
+  await later(() => pushToUsers([userId], msg));
+}
+
+/** Where a checkout lives: inside a seller's shop website, or the main dashboard. */
+export function checkoutPath(c: { id: string; shopSlug: string | null }) {
+  return c.shopSlug ? `/shop/${c.shopSlug}/checkout/${c.id}` : `/dashboard/checkout/${c.id}`;
+}
+
+const REMIND_AFTER_MIN = 15; // the order has waited at least this long
+const REMIND_LEFT_MIN = 5; // and there's still time to pay
+let lastReminderRun = 0;
+
+/**
+ * "⏰ Your order is waiting": nudges customers who started a checkout but haven't paid,
+ * once per checkout, while there's still time before the items go back to stock.
+ * Runs at most once a minute per server, whenever the site gets visitors (and in the daily job).
+ */
+export async function sendCheckoutReminders(force = false) {
+  if (!force && Date.now() - lastReminderRun < 60_000) return 0;
+  lastReminderRun = Date.now();
+  try {
+    const now = Date.now();
+    const due = await prisma.checkout.findMany({
+      where: {
+        status: 'AWAITING_PAYMENT',
+        reminderSentAt: null,
+        createdAt: { lte: new Date(now - REMIND_AFTER_MIN * 60_000) },
+        expiresAt: { gt: new Date(now + REMIND_LEFT_MIN * 60_000) },
+      },
+      select: { id: true, userId: true, amount: true, quantity: true, expiresAt: true, shopSlug: true, listing: { select: { title: true } } },
+      take: 50,
+    });
+    let sent = 0;
+    for (const c of due) {
+      const claim = await prisma.checkout.updateMany({ where: { id: c.id, status: 'AWAITING_PAYMENT', reminderSentAt: null }, data: { reminderSentAt: new Date() } });
+      if (claim.count !== 1) continue;
+      const mins = Math.max(1, Math.round((c.expiresAt.getTime() - now) / 60_000));
+      sent += await pushToUsers([c.userId], {
+        title: '⏰ Your order is waiting',
+        body: `Pay ${naira(c.amount)} for ${c.quantity > 1 ? `${c.quantity} × ` : ''}${c.listing.title.slice(0, 60)} in the next ${mins} minutes, before it goes back to stock.`,
+        url: checkoutPath(c),
+        tag: `remind-${c.id}`,
+      });
+    }
+    return sent;
+  } catch {
+    return 0;
+  }
+}
+
+/** Call from pages people visit a lot: sends any due reminders after the page is sent. */
+export async function tickReminders() {
+  if (Date.now() - lastReminderRun < 60_000) return;
+  await later(() => sendCheckoutReminders());
+}

@@ -14,8 +14,8 @@ export async function POST(req: NextRequest) {
   if (!rateLimit(`push-test:${session.uid}`, 5, 10 * 60 * 1000)) return NextResponse.json({ error: 'Too many tests. Try again in a few minutes.' }, { status: 429 });
   const sent = await pushToUsers([session.uid], {
     title: '🔔 Notifications are on',
-    body: 'This is how you’ll hear about new sales and requests on DeeDee’s Marketplace.',
-    url: session.role === 'ADMIN' ? '/admin' : '/dashboard/seller',
+    body: 'This is how DeeDee’s Marketplace will let you know when something needs you.',
+    url: session.role === 'ADMIN' ? '/admin' : '/dashboard',
     tag: 'test',
   });
   return NextResponse.json({ ok: sent > 0, sent });

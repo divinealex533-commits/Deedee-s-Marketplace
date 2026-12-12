@@ -10,6 +10,8 @@ import { whatsappLink } from '@/lib/site';
 import { getShop, shopDisplayName, shopLinks } from '@/lib/shop';
 import { shopTheme } from '@/lib/shopTheme';
 import { PlatformTile } from '@/components/PlatformIcon';
+import PushToggle from '@/components/PushToggle';
+import { getVapid } from '@/lib/push';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'My orders' };
@@ -43,6 +45,7 @@ export default async function ShopOrdersPage({ params, searchParams }: { params:
   const theme = shopTheme(shop.shopColor);
   const name = shopDisplayName(shop);
   const tab: Tab = show && show in TAB_STATUS ? (show as Tab) : 'all';
+  const pushKey = await getVapid().then((v) => v.publicKey).catch(() => null);
 
   const where = { userId: session.uid, listing: { sellerId: shop.id } };
   const [checkouts, counts, spentAgg, me] = await Promise.all([
@@ -89,6 +92,8 @@ export default async function ShopOrdersPage({ params, searchParams }: { params:
           </Link>
         </div>
       </section>
+
+      {pushKey && <PushToggle publicKey={pushKey} what="when your order is ready, or you have an unpaid order waiting" />}
 
       {/* Numbers */}
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
