@@ -85,7 +85,7 @@ export async function botReply(text: string, firstName: string): Promise<{ html:
     case '/wallet':
       return {
         html: '💰 <b>Fund your wallet</b>\n\n1. Log in and open <b>Wallet</b>\n2. Transfer to one of the accounts shown there, from any Nigerian bank\n3. Upload a screenshot of your receipt\n\nWe confirm it and credit your wallet, usually within minutes.',
-        rows: [[{ text: '💰 Open my wallet', url: `${SITE_URL}/dashboard/wallet` }], [wa]],
+        rows: [[{ text: '💰 Open my wallet', url: `${SITE_URL}/dashboard/wallet` }], [tgSupport]],
       };
     case '/howtobuy':
       return {
