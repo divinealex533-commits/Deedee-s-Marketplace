@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Lock, MessageCircle, ShieldCheck, Wallet, Zap } from 'lucide-react';
 import Logo from '@/components/Logo';
 import VisitTracker from '@/components/VisitTracker';
-import { site, whatsappLink } from '@/lib/site';
+import { site, supportLink } from '@/lib/site';
 import { getTelegramConfig } from '@/lib/settings';
 import TelegramJoin from '@/components/TelegramJoin';
 
@@ -30,7 +30,7 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
             <span className="text-accent-text">Delivered fast.</span>
           </h2>
           <p className="mt-4 hidden max-w-md text-[17px] text-muted lg:block">
-            Join buyers who get checked accounts, wallet payments and real support on WhatsApp.
+            Join buyers who get checked accounts, wallet payments and real support on Telegram.
           </p>
 
           {/* Mobile: compact perk chips */}
@@ -70,8 +70,8 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
           )}
           <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[13px] text-muted">
             <span className="flex items-center gap-1.5"><Lock className="h-3.5 w-3.5" aria-hidden="true" /> Encrypted &amp; secure</span>
-            <a href={whatsappLink('Hi, I need help logging in')} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 hover:text-white">
-              <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" /> Help: {site.whatsappDisplay}
+            <a href={supportLink('Hi, I need help logging in')} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 hover:text-white">
+              <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" /> Help: @{site.telegram} on Telegram
             </a>
           </div>
         </section>

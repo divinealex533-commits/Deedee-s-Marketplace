@@ -18,7 +18,7 @@ export default function TermsPage() {
       <h2 className="mt-10 text-xl font-semibold text-white">Your account</h2>
       <p className="mt-3">Keep your password private. We may suspend accounts used for fraud or abuse.</p>
       <h2 className="mt-10 text-xl font-semibold text-white">Contact</h2>
-      <p className="mt-3">Questions? WhatsApp {site.whatsappDisplay} or call {site.phoneDisplay}.</p>
+      <p className="mt-3">Questions? Message @{site.telegram} on Telegram or call {site.phoneDisplay}.</p>
     </article>
   );
 }

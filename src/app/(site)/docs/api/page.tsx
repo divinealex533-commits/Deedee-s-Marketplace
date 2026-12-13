@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ArrowRight, KeyRound, ShieldCheck, Timer, Zap } from 'lucide-react';
 import CodeBlock from '@/components/CodeBlock';
-import { site, whatsappLink, SITE_URL } from '@/lib/site';
+import { site, supportLink, SITE_URL } from '@/lib/site';
 
 export const metadata = {
   title: 'API documentation',
@@ -417,7 +417,7 @@ export default function ApiDocsPage() {
                 </tbody>
               </table>
             </div>
-            <p className="mt-4 text-[15px] text-muted">To report a problem with an API order, open it in your dashboard or message us on WhatsApp with the order id.</p>
+            <p className="mt-4 text-[15px] text-muted">To report a problem with an API order, open it in your dashboard or message us on Telegram (@{site.telegram}) with the order id.</p>
           </section>
 
           {/* Webhooks */}
@@ -461,10 +461,10 @@ function isFromDeeDees(rawBody, signature, secret) {
             <div aria-hidden="true" className="auth-glow pointer-events-none absolute inset-0 opacity-70" />
             <div className="relative">
               <h2 className="font-display text-2xl font-bold text-white">Ready to connect?</h2>
-              <p className="mt-2 text-muted">Create your key, or ask us anything about the API on WhatsApp.</p>
+              <p className="mt-2 text-muted">Create your key, or ask us anything about the API on Telegram.</p>
               <div className="mt-6 flex flex-wrap justify-center gap-3">
                 <Link href="/dashboard/api" className="btn btn-primary shadow-lg shadow-accent/30">Get my API key <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
-                <a href={whatsappLink('Hi, I have a question about the API')} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">WhatsApp {site.whatsappDisplay}</a>
+                <a href={supportLink('Hi, I have a question about the API')} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">Telegram @{site.telegram}</a>
               </div>
             </div>
           </section>

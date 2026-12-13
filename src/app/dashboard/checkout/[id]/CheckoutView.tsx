@@ -6,7 +6,7 @@ import { requireUser } from '@/lib/auth';
 import { canResendReceipt, confirmPaystackPayment, expireCheckouts, PAY_WINDOW_MINUTES, splitInfo } from '@/lib/checkout';
 import PaystackPay from './PaystackPay';
 import { formatDate, naira } from '@/lib/format';
-import { site, whatsappLink } from '@/lib/site';
+import { site, supportLink } from '@/lib/site';
 import CopyButton from '@/components/CopyButton';
 import SubmitButton from '@/components/SubmitButton';
 import { PlatformTile } from '@/components/PlatformIcon';
@@ -157,7 +157,7 @@ export default async function CheckoutView({ id, sp, links, brand }: { id: strin
               </div>
             ) : (
               <p className="alert-error mt-4">
-                Payment details are being updated. Message us on <a href={whatsappLink(`Hi, I want to pay for checkout ${c.reference}`)} className="underline">WhatsApp ({site.whatsappDisplay})</a>.
+                Payment details are being updated. Message us on <a href={supportLink(`Hi, I want to pay for checkout ${c.reference}`)} className="underline">Telegram (@{site.telegram})</a>.
               </p>
             )}
 
@@ -201,7 +201,7 @@ export default async function CheckoutView({ id, sp, links, brand }: { id: strin
             </p>
             <div className="mt-3 flex flex-wrap gap-3 text-sm">
               <a href={`/api/checkouts/${c.id}/proof`} target="_blank" className="font-medium text-accent-text">View my receipt</a>
-              <a href={whatsappLink(`Hi, I paid for checkout ${c.reference} (${naira(c.amount)})`)} target="_blank" rel="noopener noreferrer" className="font-medium text-accent-text">Taking long? WhatsApp us</a>
+              <a href={supportLink(`Hi, I paid for checkout ${c.reference} (${naira(c.amount)})`)} target="_blank" rel="noopener noreferrer" className="font-medium text-accent-text">Taking long? Message us on Telegram</a>
             </div>
           </div>
         </section>
@@ -256,7 +256,7 @@ export default async function CheckoutView({ id, sp, links, brand }: { id: strin
             </p>
             <div className="mt-4 flex flex-wrap gap-3">
               <Link href={links.buyAgain(c.listing.id)} className="btn btn-primary btn-sm">Buy again</Link>
-              <a href={whatsappLink(`Hi, about checkout ${c.reference}`)} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm">WhatsApp support</a>
+              <a href={supportLink(`Hi, about checkout ${c.reference}`)} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm">Telegram support</a>
             </div>
           </div>
         </section>
@@ -406,8 +406,8 @@ export default async function CheckoutView({ id, sp, links, brand }: { id: strin
                 <Icon className="h-4 w-4 shrink-0" style={{ color: brand.to }} aria-hidden="true" /> {text}
               </p>
             ))}
-            <a href={whatsappLink(`Hi, I need help with order ${c.reference} from ${brand.name}`)} target="_blank" rel="noopener noreferrer" className="btn btn-ghost mt-1 w-full">
-              Need help? Chat with support
+            <a href={supportLink(`Hi, I need help with order ${c.reference} from ${brand.name}`)} target="_blank" rel="noopener noreferrer" className="btn btn-ghost mt-1 w-full">
+              Need help? Chat with support on Telegram
             </a>
           </section>
         </aside>

@@ -51,7 +51,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
             <LogoMark size={40} />
             <div>
               <div className="font-display text-xl font-bold">{site.name}</div>
-              <div className="text-sm opacity-80">WhatsApp {site.whatsappDisplay} · {site.phoneDisplay}</div>
+              <div className="text-sm opacity-80">Telegram @{site.telegram} · {site.phoneDisplay}</div>
             </div>
           </div>
           <div className="text-right">
@@ -112,7 +112,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
           )}
 
           <footer className="border-t border-[#E4E6F0] pt-6 text-center text-xs text-[#6B7194]">
-            Thank you for shopping with {site.name}. Questions about this order? WhatsApp {site.whatsappDisplay} with receipt number {number}.
+            Thank you for shopping with {site.name}. Questions about this order? Message @{site.telegram} on Telegram with receipt number {number}.
           </footer>
         </div>
       </article>

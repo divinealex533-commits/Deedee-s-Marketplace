@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { ArrowRight, CheckCircle2, Clock, CreditCard, Hourglass, Package, Receipt, ShoppingBag, Wallet, XCircle } from 'lucide-react';
-import { SiWhatsapp } from 'react-icons/si';
+import { SiTelegram } from 'react-icons/si';
 import type { CheckoutStatus } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { getSession } from '@/lib/auth';
 import { formatDate, naira } from '@/lib/format';
-import { whatsappLink } from '@/lib/site';
+import { supportLink } from '@/lib/site';
 import { getShop, shopDisplayName, shopLinks } from '@/lib/shop';
 import { shopTheme } from '@/lib/shopTheme';
 import { PlatformTile } from '@/components/PlatformIcon';
@@ -199,8 +199,8 @@ export default async function ShopOrdersPage({ params, searchParams }: { params:
           <p className="font-semibold text-white">Problem with an order?</p>
           <p className="text-sm text-muted">Open the order and tap Report a problem, or chat with support. If it isn’t as described, you get a refund to your wallet.</p>
         </div>
-        <a href={whatsappLink(`Hi, I need help with an order from ${name}`)} target="_blank" rel="noopener noreferrer" className="btn shrink-0 bg-whatsapp text-white hover:brightness-110">
-          <SiWhatsapp className="h-4 w-4" aria-hidden="true" /> Chat with support
+        <a href={supportLink(`Hi, I need help with an order from ${name}`)} target="_blank" rel="noopener noreferrer" className="btn shrink-0 bg-[#229ED9] text-white hover:brightness-110">
+          <SiTelegram className="h-4 w-4" aria-hidden="true" /> Chat with support
         </a>
       </section>
     </div>

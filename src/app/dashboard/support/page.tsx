@@ -1,5 +1,5 @@
-import { MessageCircle, Phone } from 'lucide-react';
-import { site, telegramLink, whatsappLink } from '@/lib/site';
+import { Phone } from 'lucide-react';
+import { site, supportLink } from '@/lib/site';
 import { SiTelegram } from 'react-icons/si';
 
 export const metadata = { title: 'Support' };
@@ -8,9 +8,9 @@ const faqs = [
   ['How fast is delivery?', 'Wallet payments deliver instantly. For bank transfers, upload your receipt at checkout and your logins appear in My orders as soon as we confirm the payment, usually within minutes.'],
   ['What if an account doesn’t work?', 'Tap “Report a problem” on that order. Our team will check it and replace or refund it.'],
   ['How do I fund my wallet?', 'Go to Wallet, transfer to one of our bank accounts, then upload a screenshot of your receipt. We credit your wallet as soon as we confirm it, usually within minutes.'],
-  ['How long does approval take?', 'Usually a few minutes during the day. If it’s taking long, message us on WhatsApp with your narration code.'],
-  ['My deposit was rejected. What now?', 'Check the reason shown on your Wallet page. If you did pay, send a clearer screenshot or message us on WhatsApp.'],
-  ['How do I sell my accounts?', 'Message us on WhatsApp with what you have. We’ll check the accounts and agree a price with you.'],
+  ['How long does approval take?', 'Usually a few minutes during the day. If it’s taking long, message us on Telegram with your narration code.'],
+  ['My deposit was rejected. What now?', 'Check the reason shown on your Wallet page. If you did pay, send a clearer screenshot or message us on Telegram.'],
+  ['How do I sell my accounts?', 'Message us on Telegram with what you have. We’ll check the accounts and agree a price with you.'],
 ];
 
 export default function SupportPage() {
@@ -18,19 +18,10 @@ export default function SupportPage() {
     <>
       <div>
         <h1 className="font-display text-3xl font-bold text-white">Support</h1>
-        <p className="mt-1 text-muted">Message us on WhatsApp or Telegram, or give us a call.</p>
+        <p className="mt-1 text-muted">Message us on Telegram, or give us a call.</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <a href={whatsappLink('Hello, I need help with my account')} target="_blank" rel="noopener noreferrer" className="card flex items-center gap-4 p-6 hover:border-line2">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-whatsapp">
-            <MessageCircle className="h-7 w-7 text-white" aria-hidden="true" />
-          </div>
-          <div>
-            <div className="text-lg font-semibold text-white">Chat on WhatsApp</div>
-            <div className="text-muted">{site.whatsappDisplay}</div>
-          </div>
-        </a>
-        <a href={telegramLink} target="_blank" rel="noopener noreferrer" className="card flex items-center gap-4 p-6 hover:border-line2">
+        <a href={supportLink('Hello, I need help with my account')} target="_blank" rel="noopener noreferrer" className="card flex items-center gap-4 p-6 hover:border-line2">
           <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#229ED9]">
             <SiTelegram className="h-7 w-7 text-white" aria-hidden="true" />
           </div>

@@ -48,7 +48,7 @@ export default function OpengraphImage() {
           <span style={{ color: '#6246EA' }}>•</span>
           <span>Refund protection</span>
           <span style={{ color: '#6246EA' }}>•</span>
-          <span>24/7 WhatsApp</span>
+          <span>24/7 Telegram support</span>
         </div>
       </div>
     ),

@@ -1,7 +1,7 @@
 import { prisma } from './db';
 import { naira } from './format';
 import { getTelegramConfig } from './settings';
-import { SITE_URL, site, tgLink, whatsappLink } from './site';
+import { SITE_URL, site, tgLink } from './site';
 
 /**
  * Telegram bot. The token is saved in Admin → Settings (or the TELEGRAM_BOT_TOKEN env variable).
@@ -72,10 +72,9 @@ export async function botReply(text: string, firstName: string): Promise<{ html:
   const cmd = text.trim().split(/[\s@]/)[0]!.toLowerCase();
   const shop: Button = { text: '🛒 Open the marketplace', url: `${SITE_URL}/dashboard/marketplace` };
   const signup: Button = { text: '✨ Create free account', url: `${SITE_URL}/signup` };
-  const wa: Button = { text: '💬 WhatsApp', url: whatsappLink('Hello, I need help with DeeDee’s Marketplace') };
-  const tgSupport: Button = { text: '✈️ Telegram', url: tgLink(site.telegram) };
+  const tgSupport: Button = { text: '💬 Telegram support', url: tgLink(site.telegram) };
   const joinChannel: Button[] = channel ? [{ text: '📣 Join our channel', url: tgLink(channel) }] : [];
-  const menu: Button[][] = [[shop], [signup], [wa, tgSupport], ...(joinChannel.length ? [joinChannel] : [])];
+  const menu: Button[][] = [[shop], [signup], [tgSupport], ...(joinChannel.length ? [joinChannel] : [])];
 
   switch (cmd) {
     case '/shop':
@@ -100,13 +99,13 @@ export async function botReply(text: string, firstName: string): Promise<{ html:
       };
     case '/support':
       return {
-        html: `💬 <b>Talk to a real person</b>\n\nWhatsApp: ${site.whatsappDisplay}\nTelegram: @${site.telegram}\nPhone: ${site.phoneDisplay}\n\nProblem with an order? Open <b>My orders</b> and tap <b>Report a problem</b>, then message us.`,
-        rows: [[wa], [tgSupport]],
+        html: `💬 <b>Talk to a real person</b>\n\nTelegram: @${site.telegram}\nPhone: ${site.phoneDisplay}\n\nProblem with an order? Open <b>My orders</b> and tap <b>Report a problem</b>, then message us.`,
+        rows: [[tgSupport]],
       };
     case '/channel':
       return channel
         ? { html: '📣 Join our channel for new stock alerts, deals and updates.', rows: [joinChannel] }
-        : { html: 'Our channel is coming soon. Meanwhile, chat with us on WhatsApp.', rows: [[wa]] };
+        : { html: 'Our channel is coming soon. Meanwhile, chat with our support on Telegram.', rows: [[tgSupport]] };
     default:
       return {
         html: `👋 Hi ${esc(firstName || 'there')}! Welcome to <b>DeeDee’s Marketplace</b> support.\n\nHow can I help you today? Tap a button below, or open the <b>Menu</b> for more options.`,

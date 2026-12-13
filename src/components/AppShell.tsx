@@ -4,7 +4,7 @@ import Logo from './Logo';
 import ThemeToggle from './ThemeToggle';
 import SideNav, { type NavItem } from './SideNav';
 import LogoutButton from './LogoutButton';
-import { site, telegramLink, whatsappLink } from '@/lib/site';
+import { site, telegramLink } from '@/lib/site';
 import Link from 'next/link';
 import { initials, naira } from '@/lib/format';
 
@@ -39,7 +39,6 @@ export default function AppShell({
         <div className="mt-auto hidden space-y-3 lg:block">
           <div className="rounded-xl border border-line p-4 text-sm text-muted">
             <div className="mb-1.5 font-semibold text-white">Need help?</div>
-            <a href={whatsappLink()} className="block hover:text-white">WhatsApp: {site.whatsappDisplay}</a>
             <a href={telegramLink} target="_blank" rel="noopener noreferrer" className="block hover:text-white">Telegram: @{site.telegram}</a>
             <a href={`tel:${site.phone}`} className="block hover:text-white">Call: {site.phoneDisplay}</a>
           </div>

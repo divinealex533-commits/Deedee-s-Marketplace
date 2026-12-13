@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { site, telegramChannelLink, telegramLink, whatsappLink } from '@/lib/site';
+import { site, telegramChannelLink, telegramLink } from '@/lib/site';
 
 export default function SiteFooter() {
   return (
@@ -24,8 +24,7 @@ export default function SiteFooter() {
           <div>
             <h3 className="mb-3 font-semibold text-white">Support</h3>
             <ul className="space-y-2 text-muted">
-              <li><a href={whatsappLink()} className="hover:text-white">WhatsApp: {site.whatsappDisplay}</a></li>
-              <li><a href={telegramLink} target="_blank" rel="noopener noreferrer" className="hover:text-white">Telegram: @{site.telegram}</a></li>
+              <li><a href={telegramLink} target="_blank" rel="noopener noreferrer" className="hover:text-white">Telegram support: @{site.telegram}</a></li>
               <li><a href={telegramChannelLink} target="_blank" rel="noopener noreferrer" className="hover:text-white">Telegram channel: @{site.telegramChannel}</a></li>
               <li><a href={`mailto:${site.email}`} className="break-all hover:text-white">Email: {site.email}</a></li>
               <li><a href={`tel:${site.phone}`} className="hover:text-white">Call: {site.phoneDisplay}</a></li>

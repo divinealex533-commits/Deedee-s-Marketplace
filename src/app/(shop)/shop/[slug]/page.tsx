@@ -5,7 +5,7 @@ import { ArrowRight, Check, ChevronDown, CreditCard, Gem, Headphones, Heart, Sen
 import { SiWhatsapp } from 'react-icons/si';
 import { getSession } from '@/lib/auth';
 import { naira } from '@/lib/format';
-import { SITE_URL, telegramLink, whatsappLink } from '@/lib/site';
+import { SITE_URL, supportLink } from '@/lib/site';
 import { getShop, shopDisplayName, shopIsOpen, shopLinks } from '@/lib/shop';
 import { shopTheme } from '@/lib/shopTheme';
 import { reviewAuthor } from '@/lib/reviews';
@@ -257,12 +257,8 @@ export default async function ShopHome({ params }: { params: Promise<{ slug: str
       <section id="contact" aria-labelledby="contact-h" className="container-x scroll-mt-36 pt-12">
         <h2 id="contact-h" className="font-display text-xl font-bold text-white sm:text-2xl">Contact &amp; support</h2>
         <p className="mt-1 text-muted">Questions about a product or an order? Support replies fast, any time.</p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <a href={whatsappLink(`Hi, I have a question about ${name}`)} target="_blank" rel="noopener noreferrer" className="card flex items-center gap-3 p-4 transition hover:border-line2">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-whatsapp text-white"><SiWhatsapp className="h-5 w-5" aria-hidden="true" /></span>
-            <span><span className="block font-semibold text-white">WhatsApp</span><span className="text-sm text-muted">Chat with support</span></span>
-          </a>
-          <a href={telegramLink} target="_blank" rel="noopener noreferrer" className="card flex items-center gap-3 p-4 transition hover:border-line2">
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <a href={supportLink(`Hi, I have a question about ${name}`)} target="_blank" rel="noopener noreferrer" className="card flex items-center gap-3 p-4 transition hover:border-line2">
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#229ED9] text-white"><Send className="h-5 w-5" aria-hidden="true" /></span>
             <span><span className="block font-semibold text-white">Telegram</span><span className="text-sm text-muted">Message support</span></span>
           </a>

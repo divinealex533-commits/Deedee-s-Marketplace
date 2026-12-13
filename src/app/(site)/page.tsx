@@ -9,7 +9,7 @@ import { prisma } from '@/lib/db';
 import { reviewAuthor } from '@/lib/reviews';
 import ReviewCarousel from '@/components/ReviewCarousel';
 import Stars from '@/components/Stars';
-import { PLATFORMS, site, telegramChannelLink, whatsappLink } from '@/lib/site';
+import { PLATFORMS, site, supportLink, telegramChannelLink } from '@/lib/site';
 import { naira } from '@/lib/format';
 import { longDate, getGiveawayConfig, giveawayPhase } from '@/lib/giveaway';
 import CategoryTile from '@/components/CategoryTile';
@@ -173,7 +173,7 @@ export default async function HomePage() {
             { icon: ShieldCheck, label: 'Refund protection' },
             { icon: Zap, label: 'Instant delivery' },
             { icon: Landmark, label: 'Pay by bank transfer' },
-            { icon: MessageCircle, label: 'WhatsApp & Telegram help' },
+            { icon: MessageCircle, label: 'Telegram support' },
           ].map(({ icon: Icon, label }) => (
             <li key={label} className="flex items-center gap-3">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent/15"><Icon className="h-5 w-5 text-accent-text" aria-hidden="true" /></span>
@@ -362,11 +362,11 @@ export default async function HomePage() {
       <section id="support" className="container-x scroll-mt-24 py-20">
         <div className="card p-6 sm:p-8">
           <h2 className="font-display text-2xl font-bold text-white">Talk to us</h2>
-          <p className="mt-1 text-muted">Questions before you buy? We reply on WhatsApp, Telegram and email.</p>
+          <p className="mt-1 text-muted">Questions before you buy? We reply on Telegram and email.</p>
           <div className="mt-6 grid gap-3 md:grid-cols-3">
-            <a href={whatsappLink('Hello, I have a question about DeeDee’s Marketplace')} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-2xl border border-line bg-panel2 p-4 transition hover:border-accent">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-whatsapp text-white"><MessageCircle className="h-5 w-5" aria-hidden="true" /></span>
-              <span><span className="block font-semibold text-white">WhatsApp</span><span className="text-sm text-muted">{site.whatsappDisplay}</span></span>
+            <a href={supportLink('Hello, I have a question about DeeDee’s Marketplace')} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-2xl border border-line bg-panel2 p-4 transition hover:border-accent">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#229ED9] text-white"><MessageCircle className="h-5 w-5" aria-hidden="true" /></span>
+              <span><span className="block font-semibold text-white">Telegram support</span><span className="text-sm text-muted">@{site.telegram}</span></span>
             </a>
             <a href={telegramChannelLink} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-2xl border border-line bg-panel2 p-4 transition hover:border-accent">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#229ED9] text-white"><Send className="h-5 w-5" aria-hidden="true" /></span>

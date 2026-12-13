@@ -6,7 +6,7 @@ import {
   CircleHelp, Trophy, LayoutDashboard, LayoutGrid, LifeBuoy, LogIn, Menu, MessageCircle, Send, Sparkles, Store, UserPlus, X,
 } from 'lucide-react';
 import ThemeToggle from './ThemeToggle';
-import { site, telegramChannelLink, whatsappLink } from '@/lib/site';
+import { site, supportLink, telegramChannelLink } from '@/lib/site';
 
 const LINKS = [
   { href: '/giveaway', label: 'Giveaway: win an iPhone 15', note: 'Refer friends, top 3 win', icon: Trophy },
@@ -14,7 +14,7 @@ const LINKS = [
   { href: '/#stock', label: 'Categories', note: 'Instagram, TikTok, Gmail…', icon: LayoutGrid },
   { href: '/#sell', label: 'Become a seller', note: 'Open your own shop', icon: Store },
   { href: '/#faq', label: 'FAQ', note: 'Common questions', icon: CircleHelp },
-  { href: '/#support', label: 'Help & contact', note: 'WhatsApp, Telegram, email', icon: LifeBuoy },
+  { href: '/#support', label: 'Help & contact', note: 'Telegram support, email', icon: LifeBuoy },
 ];
 
 /** Phone menu: closes on tap, outside tap or Escape. */
@@ -64,13 +64,13 @@ export default function MobileMenu({ dashboard }: { dashboard: string | null }) 
           </nav>
 
           <div className="grid grid-cols-2 gap-2 border-t border-line p-3">
-            <a href={whatsappLink('Hello, I have a question about DeeDee’s Marketplace')} target="_blank" rel="noopener noreferrer" onClick={close} className="flex items-center justify-center gap-2 rounded-xl bg-whatsapp px-3 py-2.5 text-sm font-semibold text-white">
-              <MessageCircle className="h-4 w-4" aria-hidden="true" /> WhatsApp
+            <a href={supportLink('Hello, I have a question about DeeDee’s Marketplace')} target="_blank" rel="noopener noreferrer" onClick={close} className="flex items-center justify-center gap-2 rounded-xl bg-[#229ED9] px-3 py-2.5 text-sm font-semibold text-white">
+              <MessageCircle className="h-4 w-4" aria-hidden="true" /> Support
             </a>
-            <a href={telegramChannelLink} target="_blank" rel="noopener noreferrer" onClick={close} className="flex items-center justify-center gap-2 rounded-xl bg-[#229ED9] px-3 py-2.5 text-sm font-semibold text-white">
-              <Send className="h-4 w-4" aria-hidden="true" /> Telegram
+            <a href={telegramChannelLink} target="_blank" rel="noopener noreferrer" onClick={close} className="flex items-center justify-center gap-2 rounded-xl border border-[#229ED9] px-3 py-2.5 text-sm font-semibold text-white">
+              <Send className="h-4 w-4" aria-hidden="true" /> Channel
             </a>
-            <p className="col-span-2 text-center text-[12px] text-muted">{site.whatsappDisplay} · @{site.telegramChannel}</p>
+            <p className="col-span-2 text-center text-[12px] text-muted">Telegram: @{site.telegram} · @{site.telegramChannel}</p>
           </div>
 
           <div className="border-t border-line p-2"><ThemeToggle variant="row" /></div>

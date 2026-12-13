@@ -3,7 +3,7 @@ import type { DepositStatus } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { formatDate, naira, signedNaira } from '@/lib/format';
-import { site, whatsappLink } from '@/lib/site';
+import { site, supportLink } from '@/lib/site';
 import CopyButton from '@/components/CopyButton';
 import { displayBalance } from '@/lib/displayBalance';
 import DepositForm from './DepositForm';
@@ -93,8 +93,8 @@ export default async function WalletPage({ searchParams }: { searchParams: Promi
         ) : (
           <p className="mt-4 text-muted">
             Bank details are being updated. Please{' '}
-            <a href={whatsappLink('Hi, which account should I pay into to fund my wallet?')} className="font-semibold text-accent-text">
-              message us on WhatsApp ({site.whatsappDisplay})
+            <a href={supportLink('Hi, which account should I pay into to fund my wallet?')} className="font-semibold text-accent-text">
+              message us on Telegram (@{site.telegram})
             </a>
             .
           </p>

@@ -5,7 +5,7 @@ import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { formatDate, naira } from '@/lib/format';
 import { getSellerConfig, sellerActive } from '@/lib/seller';
-import { site, whatsappLink } from '@/lib/site';
+import { site, supportLink } from '@/lib/site';
 import CopyButton from '@/components/CopyButton';
 import ActionForm from '@/components/ActionForm';
 import ModeSwitch from '@/components/ModeSwitch';
@@ -272,7 +272,7 @@ export default async function SellerHubPage() {
           ) : (
             <p className="mt-4 text-muted">
               Bank details are being updated. Please{' '}
-              <a href={whatsappLink('Hi, I want to pay for the seller plan. Which account should I pay into?')} className="font-semibold text-accent-text">message us on WhatsApp</a>.
+              <a href={supportLink('Hi, I want to pay for the seller plan. Which account should I pay into?')} className="font-semibold text-accent-text">message us on Telegram</a>.
             </p>
           )}
         </section>
@@ -504,7 +504,7 @@ export default async function SellerHubPage() {
       )}
 
       <p className="text-sm text-muted">
-        Questions? <a href={whatsappLink('Hi, I have a question about selling on DeeDee’s Marketplace')} className="font-semibold text-accent-text">WhatsApp {site.whatsappDisplay}</a>
+        Questions? <a href={supportLink('Hi, I have a question about selling on DeeDee’s Marketplace')} className="font-semibold text-accent-text">Telegram @{site.telegram}</a>
       </p>
     </>
   );

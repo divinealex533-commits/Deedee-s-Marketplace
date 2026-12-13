@@ -41,7 +41,7 @@ const SLIDES: Slide[] = [
     eyebrow: 'Buyer protection',
     icon: ShieldCheck,
     title: (<>Not as described?<br /><span className="text-gradient">Money back.</span></>),
-    text: 'Report a problem on any order and we’ll check it and refund your wallet. Real people on WhatsApp, every day.',
+    text: 'Report a problem on any order and we’ll check it and refund your wallet. Real people on Telegram, every day.',
     cta: { href: '/signup', label: 'Get started' },
     secondary: { href: '/#faq', label: 'Read the FAQ' },
   },

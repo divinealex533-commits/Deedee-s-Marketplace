@@ -14,7 +14,7 @@ export default function PrivacyPage() {
       <p className="mt-4">
         Payment receipts you upload are only visible to you and our admins. We don’t sell your information.
       </p>
-      <p className="mt-4">To ask about or delete your data, WhatsApp {site.whatsappDisplay}.</p>
+      <p className="mt-4">To ask about or delete your data, message @{site.telegram} on Telegram.</p>
     </article>
   );
 }

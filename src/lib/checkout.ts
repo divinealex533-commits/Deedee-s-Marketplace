@@ -146,7 +146,7 @@ export async function attachReceipt(userId: string, id: string, data: { bankAcco
     if (!c) return { ok: false as const, error: 'Checkout not found.' };
     const lateOk = canResendReceipt(c);
     const onTime = c.status === 'AWAITING_PAYMENT';
-    if (!onTime && !lateOk) return { ok: false as const, error: 'This checkout is no longer waiting for payment. If you already paid, message us on WhatsApp with your reference.' };
+    if (!onTime && !lateOk) return { ok: false as const, error: 'This checkout is no longer waiting for payment. If you already paid, message us on Telegram (@deedeesmarketsupport) with your reference.' };
     const r = await tx.checkout.updateMany({
       where: { id, status: c.status },
       data: { status: 'UNDER_REVIEW', bankAccountId: data.bankAccountId, senderName: data.senderName, proof: data.proof, proofType: data.proofType, paidAt: new Date() },

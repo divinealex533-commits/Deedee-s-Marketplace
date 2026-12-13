@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { ArrowLeft, Bot, ChevronRight, Megaphone, MessageCircle, X } from 'lucide-react';
-import { SiTelegram, SiWhatsapp } from 'react-icons/si';
-import { site, telegramLink, tgLink, whatsappLink } from '@/lib/site';
+import { SiTelegram } from 'react-icons/si';
+import { site, supportLink, telegramLink, tgLink } from '@/lib/site';
 
 /**
- * Floating "Help" button. Opens a small menu: WhatsApp, or Telegram.
+ * Floating "Help" button. Opens a small menu: Telegram support, channel and bot.
  * Telegram opens a second step: join the channel, chat with the bot, or message support.
  */
 export default function WhatsAppFloat({ channel = '', bot = '' }: { channel?: string; bot?: string }) {
@@ -53,23 +53,23 @@ export default function WhatsAppFloat({ channel = '', bot = '' }: { channel?: st
               <p className="px-3 pb-1 pt-2 text-[13px] font-medium text-muted">Chat with us on</p>
               <a
                 role="menuitem"
-                href={whatsappLink('Hello, I need help with DeeDee’s Marketplace')}
+                href={supportLink('Hello, I need help with DeeDee’s Marketplace')}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => setOpen(false)}
                 className={option}
               >
-                <span className={`${iconBox} bg-[#25D366]`}><SiWhatsapp className="h-5 w-5 text-white" aria-hidden="true" /></span>
+                <span className={`${iconBox} bg-[#229ED9]`}><SiTelegram className="h-5 w-5 text-white" aria-hidden="true" /></span>
                 <span>
-                  <span className="block font-semibold">WhatsApp</span>
-                  <span className="block text-[13px] text-muted">{site.whatsappDisplay}</span>
+                  <span className="block font-semibold">Telegram support</span>
+                  <span className="block text-[13px] text-muted">@{site.telegram}</span>
                 </span>
               </a>
               <button type="button" role="menuitem" onClick={() => setView('telegram')} className={option}>
                 <span className={`${iconBox} bg-[#229ED9]`}><SiTelegram className="h-5 w-5 text-white" aria-hidden="true" /></span>
                 <span className="flex-1">
-                  <span className="block font-semibold">Telegram</span>
-                  <span className="block text-[13px] text-muted">Channel, bot and support</span>
+                  <span className="block font-semibold">More on Telegram</span>
+                  <span className="block text-[13px] text-muted">Channel and bot</span>
                 </span>
                 <ChevronRight className="h-4 w-4 text-muted" aria-hidden="true" />
               </button>

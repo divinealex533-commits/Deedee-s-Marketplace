@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { KeyRound, MessageCircle, Phone } from 'lucide-react';
-import { site, whatsappLink } from '@/lib/site';
+import { site, supportLink } from '@/lib/site';
 
 export const metadata = { title: 'Forgot password' };
 
@@ -17,12 +17,12 @@ export default function ForgotPasswordPage() {
       </p>
       <div className="mt-7 space-y-3">
         <a
-          href={whatsappLink('Hi, I forgot my password. My account email/phone is: ')}
+          href={supportLink('Hi, I forgot my password. My account email/phone is: ')}
           target="_blank"
           rel="noopener noreferrer"
-          className="btn w-full bg-whatsapp py-3.5 text-base text-white hover:brightness-110"
+          className="btn w-full bg-[#229ED9] py-3.5 text-base text-white hover:brightness-110"
         >
-          <MessageCircle className="h-5 w-5" aria-hidden="true" /> Reset on WhatsApp
+          <MessageCircle className="h-5 w-5" aria-hidden="true" /> Reset on Telegram
         </a>
         <a href={`tel:${site.phone}`} className="btn btn-ghost w-full py-3.5 text-base">
           <Phone className="h-5 w-5" aria-hidden="true" /> Call {site.phoneDisplay}
