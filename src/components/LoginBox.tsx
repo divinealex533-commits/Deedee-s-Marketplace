@@ -33,7 +33,7 @@ export default function LoginBox({ items, filename = 'logins', download = true }
 
   return (
     <div className="space-y-3">
-      <section aria-labelledby="creds-h" className="theme-fixed rounded-2xl bg-[#070B17] p-5 text-white shadow-lg shadow-black/20 sm:p-6">
+      <section aria-labelledby="creds-h" className="theme-fixed rounded-2xl border border-white/10 bg-[#070B17] p-5 text-white shadow-lg shadow-black/20 sm:p-6">
         <div className="flex items-center justify-between gap-3">
           <h2 id="creds-h" className="font-display text-lg font-bold sm:text-xl">Account credentials</h2>
           <button type="button" onClick={() => copy('all', all)} className={btn} aria-label="Copy all logins">
