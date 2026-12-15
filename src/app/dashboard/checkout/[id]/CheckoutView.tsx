@@ -2,6 +2,9 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AlertTriangle, ArrowLeft, Check, CheckCircle2, Clock, CreditCard, Hourglass, Landmark, Lock, ShieldCheck, Wallet, XCircle, Zap } from 'lucide-react';
 import { prisma } from '@/lib/db';
+import { decryptSecret } from '@/lib/crypto';
+import { loginLine } from '@/lib/loginLine';
+import LoginBox from '@/components/LoginBox';
 import { requireUser } from '@/lib/auth';
 import { canResendReceipt, confirmPaystackPayment, expireCheckouts, PAY_WINDOW_MINUTES, splitInfo } from '@/lib/checkout';
 import PaystackPay from './PaystackPay';
@@ -35,7 +38,7 @@ export default async function CheckoutView({ id, sp, links, brand }: { id: strin
     where: { id, userId: user.id },
     include: {
       listing: { select: { id: true, title: true, platform: true } },
-      orders: { include: { listing: { select: { id: true, title: true, platform: true } } }, orderBy: { createdAt: 'asc' } },
+      orders: { include: { listing: { select: { id: true, title: true, platform: true } }, credential: { select: { login: true, secretEnc: true } } }, orderBy: { createdAt: 'asc' } },
     },
   });
   if (!c) notFound();
@@ -46,6 +49,15 @@ export default async function CheckoutView({ id, sp, links, brand }: { id: strin
   const reviews = c.status === 'COMPLETED'
     ? new Map((await prisma.review.findMany({ where: { userId: user.id, listingId: c.listingId }, select: { listingId: true, rating: true, comment: true } })).map((r) => [r.listingId, r]))
     : new Map();
+  const lines = c.status === 'COMPLETED'
+    ? c.orders.filter((o) => o.status !== 'REFUNDED').map((o) => {
+        try {
+          return loginLine(o.credential.login, decryptSecret(o.credential.secretEnc));
+        } catch {
+          return o.credential.login;
+        }
+      })
+    : [];
   const step = c.status === 'AWAITING_PAYMENT' ? 1 : c.status === 'UNDER_REVIEW' ? 2 : c.status === 'COMPLETED' ? 3 : 0;
 
   const body = (
@@ -214,9 +226,10 @@ export default async function CheckoutView({ id, sp, links, brand }: { id: strin
             <CheckCircle2 className="h-8 w-8 shrink-0 text-success" aria-hidden="true" />
             <div>
               <h2 className="text-lg font-semibold text-white">Payment confirmed: your logins are ready</h2>
-              <p className="text-sm text-success">Tap “Show login” on each item below. They’re also saved in My orders.</p>
+              <p className="text-sm text-success">Copy them below or download them as a .txt file. They’re also saved in My orders.</p>
             </div>
           </section>
+          {lines.length > 0 && <LoginBox items={lines} filename={`${c.reference}-logins`} />}
           <div className="space-y-3">
             {c.orders.map((o) => (
               <OrderCard
@@ -229,6 +242,7 @@ export default async function CheckoutView({ id, sp, links, brand }: { id: strin
                 amount={naira(o.amount)}
                 date={formatDate(o.createdAt)}
                 status={o.status}
+                hideLogin
               />
             ))}
           </div>

@@ -82,7 +82,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         <span className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-accent"><ClipboardCheck className="h-7 w-7" aria-hidden="true" /></span>
         <div className="relative min-w-0 flex-1">
           <h1 className="font-display text-3xl font-bold">My orders</h1>
-          <p className="mt-0.5 text-white/75">Your logins are here. Tap Show login to copy them.</p>
+          <p className="mt-0.5 text-white/75">Your logins are here. Tap View logins to copy or download them.</p>
         </div>
         <Link href="/dashboard/marketplace" className="btn relative bg-white text-[#2E1FA0] hover:bg-white/90">Buy more <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
       </section>
@@ -150,6 +150,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
               <OrderCard
                 key={o.id}
                 id={o.id}
+                href={`/dashboard/orders/${o.id}`}
                 listingId={o.listing.id}
                 review={reviewFor.get(o.listing.id) ?? null}
                 title={o.listing.title}

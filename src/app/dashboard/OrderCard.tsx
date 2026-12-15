@@ -1,10 +1,11 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import Link from 'next/link';
 import type { OrderStatus as Status } from '@prisma/client';
-import { Eye, EyeOff, Loader2, ReceiptText } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Loader2, ReceiptText } from 'lucide-react';
 import { confirmOrder, disputeOrder, revealOrder } from '@/app/actions/shop';
-import CopyButton from '@/components/CopyButton';
+import LoginBox from '@/components/LoginBox';
 import OrderStatus from '@/components/OrderStatus';
 import SubmitButton from '@/components/SubmitButton';
 import Stars from '@/components/Stars';
@@ -12,6 +13,12 @@ import { PlatformTile } from '@/components/PlatformIcon';
 import ReviewForm from './ReviewForm';
 
 type Creds = { login: string; password: string; notes: string };
+
+const loginLineOf = (c: Creds) => {
+  const notes = c.notes.trim();
+  const head = [c.login, c.password].filter((x) => x !== '').join(':');
+  return !notes ? head : notes.includes('\n') ? `${head}\n${notes}` : `${head}:${notes}`;
+};
 
 export default function OrderCard(props: {
   id: string;
@@ -22,6 +29,10 @@ export default function OrderCard(props: {
   date: string;
   status: Status;
   review: { rating: number; comment: string } | null;
+  /** Order details page; when set, the button opens it instead of showing the login inline */
+  href?: string;
+  /** The logins are already shown above (completed checkout) */
+  hideLogin?: boolean;
 }) {
   const [reviewing, setReviewing] = useState(false);
   const [creds, setCreds] = useState<Creds | null>(null);
@@ -52,7 +63,12 @@ export default function OrderCard(props: {
         <div className="flex flex-wrap items-center gap-2">
           <OrderStatus status={props.status} />
           <a href={`/receipt/${props.id}`} className="btn btn-ghost btn-sm"><ReceiptText className="h-4 w-4" aria-hidden="true" /> Receipt</a>
-          {!refunded && (
+          {!refunded && props.href && !props.hideLogin && (
+            <Link href={props.href} className="btn btn-primary btn-sm">
+              View logins <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          )}
+          {!refunded && !props.href && !props.hideLogin && (
             <button type="button" onClick={toggle} className="btn btn-ghost btn-sm" aria-expanded={open}>
               {pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : open ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
               {open ? 'Hide login' : 'Show login'}
@@ -62,25 +78,9 @@ export default function OrderCard(props: {
       </div>
 
       {open && creds && (
-        <dl className="mt-4 grid gap-2 rounded-xl border border-line bg-ink p-4 font-mono text-sm">
-          <div className="flex items-center gap-2">
-            <dt className="w-24 shrink-0 text-muted">Login</dt>
-            <dd className="min-w-0 flex-1 break-all text-white">{creds.login}</dd>
-            <CopyButton value={creds.login} label="Login" />
-          </div>
-          <div className="flex items-center gap-2">
-            <dt className="w-24 shrink-0 text-muted">Password</dt>
-            <dd className="min-w-0 flex-1 break-all text-white">{creds.password}</dd>
-            <CopyButton value={creds.password} label="Password" />
-          </div>
-          {creds.notes && (
-            <div className="flex items-start gap-2 border-t border-line pt-2">
-              <dt className="w-24 shrink-0 text-muted">Details</dt>
-              <dd className="min-w-0 flex-1 whitespace-pre-wrap break-all text-white">{creds.notes}</dd>
-              <CopyButton value={creds.notes} label="Details" />
-            </div>
-          )}
-        </dl>
+        <div className="mt-4">
+          <LoginBox items={[loginLineOf(creds)]} filename={`${props.title.slice(0, 40)}-login`} />
+        </div>
       )}
 
       {props.status === 'ESCROW' && (

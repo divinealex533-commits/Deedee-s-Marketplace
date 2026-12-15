@@ -46,19 +46,21 @@ export async function revealOrder(orderId: string) {
 
 export async function confirmOrder(fd: FormData) {
   const user = await requireUser();
+  const ids = fd.getAll('orderId').map(String).slice(0, 100);
   await prisma.order.updateMany({
-    where: { id: String(fd.get('orderId')), userId: user.id, status: 'ESCROW' },
+    where: { id: { in: ids }, userId: user.id, status: 'ESCROW' },
     data: { status: 'COMPLETED', confirmedAt: new Date() },
   });
-  revalidatePath('/dashboard');
+  revalidatePath('/dashboard', 'layout');
 }
 
 export async function disputeOrder(fd: FormData) {
   const user = await requireUser();
+  const ids = fd.getAll('orderId').map(String).slice(0, 100);
   await prisma.order.updateMany({
-    where: { id: String(fd.get('orderId')), userId: user.id, status: 'ESCROW' },
+    where: { id: { in: ids }, userId: user.id, status: 'ESCROW' },
     data: { status: 'DISPUTED' },
   });
-  revalidatePath('/dashboard');
+  revalidatePath('/dashboard', 'layout');
   redirect('/dashboard?disputed=1');
 }
