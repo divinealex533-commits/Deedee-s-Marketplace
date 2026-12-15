@@ -13,6 +13,7 @@ import { confirmOrder, disputeOrder } from '@/app/actions/shop';
 import { PlatformTile } from '@/components/PlatformIcon';
 import CopyButton from '@/components/CopyButton';
 import LoginBox from '@/components/LoginBox';
+import LoginGuide from '@/components/LoginGuide';
 import SubmitButton from '@/components/SubmitButton';
 
 export const dynamic = 'force-dynamic';
@@ -102,7 +103,10 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
       </section>
 
       {lines.length > 0 ? (
-        <LoginBox items={lines} filename={`${reference}-logins`} />
+        <>
+          <LoginBox items={lines} filename={`${reference}-logins`} />
+          <LoginGuide items={lines} platform={`${order.listing.platform} ${order.listing.title}`} />
+        </>
       ) : (
         <p className="card p-6 text-center text-muted">This order was refunded to your wallet, so the logins are no longer shown.</p>
       )}

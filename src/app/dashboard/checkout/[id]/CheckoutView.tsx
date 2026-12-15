@@ -5,6 +5,7 @@ import { prisma } from '@/lib/db';
 import { decryptSecret } from '@/lib/crypto';
 import { loginLine } from '@/lib/loginLine';
 import LoginBox from '@/components/LoginBox';
+import LoginGuide from '@/components/LoginGuide';
 import { requireUser } from '@/lib/auth';
 import { canResendReceipt, confirmPaystackPayment, expireCheckouts, PAY_WINDOW_MINUTES, splitInfo } from '@/lib/checkout';
 import PaystackPay from './PaystackPay';
@@ -230,6 +231,7 @@ export default async function CheckoutView({ id, sp, links, brand }: { id: strin
             </div>
           </section>
           {lines.length > 0 && <LoginBox items={lines} filename={`${c.reference}-logins`} />}
+          {lines.length > 0 && <LoginGuide items={lines} platform={`${c.listing.platform} ${c.listing.title}`} />}
           <div className="space-y-3">
             {c.orders.map((o) => (
               <OrderCard
